@@ -81,3 +81,13 @@ marked **[iteration from 001]**.
 - **Context:** Plates were matched uppercase-only to avoid redacting car talk such as "my x5 has" (D-001 era pii.py). Raised by the student in review.
 - **Decision:** Match the current format (`AB12 CDE`) case-insensitively; keep the older prefix format (`A123 BCD`) uppercase-only, since that format is where lowercase false positives occur.
 - **Evidence:** `tests/test_pii.py` (lowercase current plates redacted; "my x5 has", "the a4 and c200", "mk7 golf" untouched; lowercase older plates documented as a known miss).
+
+## D-015 — Abuse limits, sanitised errors and secret non-disclosure (2026-12-24)
+- **Decisions:**
+  - Request bodies over 8 KiB are rejected with 413 using FastAPI's built-in `max_body_size` (a maintained framework control in preference to custom middleware). Streamed bodies without `Content-Length` are also limited (tested).
+  - In-memory sliding-window rate limit: 10 intakes per client per minute → 429 with `Retry-After`. The check runs before the model is called, so floods cannot exhaust the free model quota. Client addresses are held in memory only and never logged.
+  - Catch-all handler: unexpected exceptions return `{"detail": "Internal error", "error_id": …}`; the log records the exception *type* and the same `error_id` only, never the exception message (messages can contain data or secrets).
+  - `python -m app` entry point starts the server on 127.0.0.1 with the access log disabled, so these defaults no longer depend on remembering command-line flags.
+  - A repository secret scan runs as a test in CI on every PR.
+- **Evidence:** `tests/test_security_controls.py`; `docs/evidence/abuse-controls-demo-2026-12-24.txt` (real server: 413, 10×200 then 429 with `Retry-After: 59`, 404; server output contains no client addresses); mutation check 12/12.
+- **Residual risks / limitations:** Rate-limit state is per process and resets on restart; behind a proxy, clients may share one address. A distributed attacker using many addresses is not stopped. The 413 response is the framework's plain-text body rather than JSON. Production would use an API gateway or shared store, authentication and monitoring/alerting.

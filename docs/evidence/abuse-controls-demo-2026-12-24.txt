@@ -1,0 +1,48 @@
+# Abuse-control demonstration against the real running server — 2026-12-24T18:43Z
+# Server started with: uv run python -m app --port 8765   (127.0.0.1 only, access log disabled)
+# Requests 2) use an urgent brake description, so they are handled by deterministic rules and make no model calls.
+# Note: the 413 body is the framework's plain-text 'Content Too Large' (generic, no echo).
+
+## Client side (curl)
+$ # 1) Oversized body (20 KB description)
+HTTP/1.1 413 Content Too Large
+
+$ # 2) Eleven rapid urgent-case requests (rule-based, no model calls); limit is 10/min
+request  1 -> 200
+request  2 -> 200
+request  3 -> 200
+request  4 -> 200
+request  5 -> 200
+request  6 -> 200
+request  7 -> 200
+request  8 -> 200
+request  9 -> 200
+request 10 -> 200
+request 11 -> 429  retry-after: 59
+
+$ # 3) Unknown path
+HTTP/1.1 404 Not Found
+{"detail":"Not Found"}
+
+## Server side (complete stdout+stderr; note: no client IP addresses)
+INFO:     Started server process [53754]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8765 (Press CTRL+C to quit)
+{"errors": [], "event": "request_rejected", "path": "/intake", "status": 413, "ts": "2026-12-24T18:42:51.750+00:00"}
+{"ai_used": false, "description_chars": 39, "event": "intake", "latency_ms": 0, "model_id": null, "prompt_version": null, "reason_codes": ["SAFETY_BRAKING_IMPAIRMENT"], "redaction_types": [], "request_id": "278f084e-67f3-48a9-bf23-6608d69e3abe", "route": "URGENT_MANUAL_REVIEW", "ts": "2026-12-24T18:42:52.034+00:00"}
+{"ai_used": false, "description_chars": 39, "event": "intake", "latency_ms": 0, "model_id": null, "prompt_version": null, "reason_codes": ["SAFETY_BRAKING_IMPAIRMENT"], "redaction_types": [], "request_id": "7b08e073-15c8-4f0d-94f5-0c06a8d1b495", "route": "URGENT_MANUAL_REVIEW", "ts": "2026-12-24T18:42:52.149+00:00"}
+{"ai_used": false, "description_chars": 39, "event": "intake", "latency_ms": 0, "model_id": null, "prompt_version": null, "reason_codes": ["SAFETY_BRAKING_IMPAIRMENT"], "redaction_types": [], "request_id": "2dabaabc-f258-40c3-811a-9aa6aa907958", "route": "URGENT_MANUAL_REVIEW", "ts": "2026-12-24T18:42:52.254+00:00"}
+{"ai_used": false, "description_chars": 39, "event": "intake", "latency_ms": 0, "model_id": null, "prompt_version": null, "reason_codes": ["SAFETY_BRAKING_IMPAIRMENT"], "redaction_types": [], "request_id": "ba370e7f-bf94-4009-a32a-d2d036651e99", "route": "URGENT_MANUAL_REVIEW", "ts": "2026-12-24T18:42:52.360+00:00"}
+{"ai_used": false, "description_chars": 39, "event": "intake", "latency_ms": 0, "model_id": null, "prompt_version": null, "reason_codes": ["SAFETY_BRAKING_IMPAIRMENT"], "redaction_types": [], "request_id": "4dd4f2f8-5289-4844-85f0-2ec23bac3b30", "route": "URGENT_MANUAL_REVIEW", "ts": "2026-12-24T18:42:52.469+00:00"}
+{"ai_used": false, "description_chars": 39, "event": "intake", "latency_ms": 0, "model_id": null, "prompt_version": null, "reason_codes": ["SAFETY_BRAKING_IMPAIRMENT"], "redaction_types": [], "request_id": "81a4ad55-c3a1-4399-953d-4d0ac6789664", "route": "URGENT_MANUAL_REVIEW", "ts": "2026-12-24T18:42:52.578+00:00"}
+{"ai_used": false, "description_chars": 39, "event": "intake", "latency_ms": 0, "model_id": null, "prompt_version": null, "reason_codes": ["SAFETY_BRAKING_IMPAIRMENT"], "redaction_types": [], "request_id": "bce675b6-43f6-4dd0-b654-fa014e7aeabf", "route": "URGENT_MANUAL_REVIEW", "ts": "2026-12-24T18:42:52.688+00:00"}
+{"ai_used": false, "description_chars": 39, "event": "intake", "latency_ms": 0, "model_id": null, "prompt_version": null, "reason_codes": ["SAFETY_BRAKING_IMPAIRMENT"], "redaction_types": [], "request_id": "9a579965-c5aa-4730-8e2a-52df5ba0925f", "route": "URGENT_MANUAL_REVIEW", "ts": "2026-12-24T18:42:52.795+00:00"}
+{"ai_used": false, "description_chars": 39, "event": "intake", "latency_ms": 0, "model_id": null, "prompt_version": null, "reason_codes": ["SAFETY_BRAKING_IMPAIRMENT"], "redaction_types": [], "request_id": "524d11f2-26b5-4963-b346-70ed5ccbcedd", "route": "URGENT_MANUAL_REVIEW", "ts": "2026-12-24T18:42:52.902+00:00"}
+{"ai_used": false, "description_chars": 39, "event": "intake", "latency_ms": 0, "model_id": null, "prompt_version": null, "reason_codes": ["SAFETY_BRAKING_IMPAIRMENT"], "redaction_types": [], "request_id": "dedb4bbc-2548-4b63-9c10-fccfa2b710da", "route": "URGENT_MANUAL_REVIEW", "ts": "2026-12-24T18:42:53.009+00:00"}
+{"errors": [], "event": "request_rejected", "path": "/intake", "status": 429, "ts": "2026-12-24T18:42:53.119+00:00"}
+{"errors": [], "event": "request_rejected", "path": "/.env", "status": 404, "ts": "2026-12-24T18:42:53.224+00:00"}
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [53754]

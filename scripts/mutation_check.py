@@ -66,6 +66,30 @@ MUTATIONS: list[tuple[str, str, str, str]] = [
         "return name",
     ),
     (
+        "Request body size limit (NFR-04)",
+        "app/main.py",
+        "max_body_size=MAX_BODY_BYTES,",
+        "max_body_size=None,",
+    ),
+    (
+        "Per-client rate limit (NFR-04)",
+        "app/main.py",
+        "    if wait is not None:",
+        "    if False:",
+    ),
+    (
+        "Unexpected errors return a generic message (NFR-05)",
+        "app/main.py",
+        'content={"detail": "Internal error", "error_id": error_id}',
+        'content={"detail": str(exc), "error_id": error_id}',
+    ),
+    (
+        "Provider errors never carry SDK messages/secrets (NFR-03)",
+        "app/llm/gemini.py",
+        'raise ProviderError(f"provider call failed ({type(exc).__name__})") from None',
+        "raise ProviderError(str(exc))",
+    ),
+    (
         "Model safety flag escalates (D-008)",
         "app/pipeline.py",
         "if extraction.possible_safety_concern:",

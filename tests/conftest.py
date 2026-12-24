@@ -6,9 +6,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.fakes import MockProvider
-from app.main import app, get_provider
+from app.main import app, get_provider, intake_rate_limiter
 from app.schemas import IntakeRequest
+from tests.fakes import MockProvider
 
 
 def make_request(description: str = "The air conditioning is not blowing cold air any more.", **kw: Any) -> IntakeRequest:
@@ -27,3 +27,11 @@ def client(mock_provider: MockProvider) -> Iterator[TestClient]:
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limiter() -> Iterator[None]:
+    """Each test starts with an empty rate-limit window (the limiter is process-wide)."""
+    intake_rate_limiter.reset()
+    yield
+    intake_rate_limiter.reset()

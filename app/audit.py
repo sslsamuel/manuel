@@ -37,6 +37,7 @@ INTAKE_FIELDS: frozenset[str] = frozenset(
     }
 )
 REJECTION_FIELDS: frozenset[str] = frozenset({"event", "ts", "path", "status", "errors"})
+INTERNAL_ERROR_FIELDS: frozenset[str] = frozenset({"event", "ts", "path", "status", "error_type", "error_id"})
 
 _NOISY_LIBRARY_LOGGERS = ("httpx", "httpx2", "httpcore", "google_genai", "google.auth", "urllib3")
 
@@ -88,3 +89,11 @@ def log_rejection(path: str, status: int, errors: list[dict[str, str]]) -> dict[
     """Log a rejected request: field names and error types only, never values."""
     safe_errors = [{"field": e["field"], "error": e["error"]} for e in errors]
     return _emit({"event": "request_rejected", "ts": _now(), "path": path, "status": status, "errors": safe_errors}, REJECTION_FIELDS)
+
+
+def log_internal_error(path: str, error_type: str, error_id: str) -> dict[str, Any]:
+    """Log an unexpected failure by exception TYPE only: exception messages can contain data."""
+    return _emit(
+        {"event": "internal_error", "ts": _now(), "path": path, "status": 500, "error_type": error_type, "error_id": error_id},
+        INTERNAL_ERROR_FIELDS,
+    )

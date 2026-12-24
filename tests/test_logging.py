@@ -29,6 +29,9 @@ def _assert_nothing_sensitive(caplog: pytest.LogCaptureFixture) -> None:
     everything = caplog.text + "\n".join(r.getMessage() for r in caplog.records)
     for secret in SECRETS:
         assert secret not in everything, f"{secret!r} leaked into logs"
+    # The phrase itself is not sensitive: it is a marker. If any fragment of the
+    # description appears in the logs, free text is being logged, and free text
+    # is where unredacted personal data can end up (see D-013).
     assert "air con stopped blowing cold" not in everything, "description text leaked into logs"
 
 
