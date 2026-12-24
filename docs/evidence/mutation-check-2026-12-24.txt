@@ -1,0 +1,11 @@
+# Mutation check output — 2026-12-24T15:21Z
+# Command: uv run python scripts/mutation_check.py
+CAUGHT   Safety screen runs before AI (FR-03): 1 failed, 1 passed in 0.06s
+CAUGHT   PII redaction before provider call (FR-04): 1 failed, 50 passed in 0.08s
+CAUGHT   Model output rejects unexpected fields (FR-06): 1 failed, 11 passed in 0.07s
+CAUGHT   Validation errors never echo input (NFR-05): 1 failed, 2 passed in 0.06s
+CAUGHT   Disallowed model statements rejected (FR-06): 1 failed, 18 passed in 0.07s
+CAUGHT   Model safety flag escalates (D-008): 1 failed, 39 passed in 0.08s
+
+6/6 mutations caught by the test suite
+Clean suite after restore: 104 passed in 0.08s

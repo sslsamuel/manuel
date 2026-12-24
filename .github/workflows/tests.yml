@@ -1,0 +1,23 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Run tests (AI provider mocked; no secrets required)
+        run: uv run pytest -q
+      - name: V0 baseline reproduces Assessment 001 routes
+        run: uv run python v0_baseline/manuel_ai_prototype_demo.py
