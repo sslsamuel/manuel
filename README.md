@@ -20,6 +20,42 @@ uv sync                 # installs Python 3.15 env and dependencies
 uv run pytest           # run the test suite (AI provider is mocked)
 ```
 
+## Configuration
+
+Copy `.env.example` to `.env`. Only `GEMINI_API_KEY` is required for real AI
+calls (free Google AI Studio key). Without a key, AI-dependent requests safely
+return `MORE_INFORMATION_NEEDED` (`PROVIDER_NOT_CONFIGURED`); urgent red-flag
+cases still work because they never call the model. Set
+`MANUEL_LLM_PROVIDER=mock` to run fully offline.
+
+## Run the API
+
+```bash
+uv run uvicorn app.main:app --reload
+# open http://127.0.0.1:8000/docs for interactive API docs
+curl -s -X POST http://127.0.0.1:8000/intake -H 'Content-Type: application/json' \
+  -d '{"make":"Ford","model":"Focus","description":"The air conditioning is not blowing cold air."}'
+```
+
+## Real-model demonstration
+
+Sends five synthetic cases through the pipeline with the real model and saves
+results to `docs/evidence/`:
+
+```bash
+uv run python scripts/smoke_real_model.py
+```
+
+## Pipeline
+
+1. Strict input validation (Pydantic, unknown fields rejected)
+2. Deterministic red-flag screen → `URGENT_MANUAL_REVIEW`, **model not called**
+3. PII redaction (email, phone, plate, postcode, VIN, cued names)
+4. LLM structured extraction (Gemini, JSON schema) via replaceable adapter
+5. Strict local re-validation; disallowed statements rejected; failures abstain
+6. Deterministic completeness gate and resource mapping
+7. Preparation sheet with reason codes, limitations, `human_approval_required: true`
+
 ## V0 baseline
 
 The Assessment 001 keyword prototype, reconstructed from the 001 slides

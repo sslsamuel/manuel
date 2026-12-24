@@ -42,3 +42,19 @@ marked **[iteration from 001]**.
 - **Decision:** Structure the three security examples using the OWASP Top 10 for LLM Applications (prompt injection, sensitive information disclosure, unbounded consumption) and score with the 001 5×5 likelihood × impact matrix and DSIT AI Risk Management Toolkit lifecycle used in 001.
 - **Rationale:** Rubric A-band requires referenced evaluative frameworks; continuity with 001 risk register (R3, R4).
 - **Note:** Citations to be verified by the student before use in the report.
+
+## D-008 — Model safety flag may escalate, never de-escalate (2026-12-24)
+- **Context:** Keyword rules miss paraphrases (e.g. "press the middle pedal and the car barely slows down" — tested as a known limitation of the safety screen).
+- **Decision:** The extraction schema includes `possible_safety_concern`. If true, deterministic code routes to `URGENT_MANUAL_REVIEW` with reason `MODEL_SAFETY_FLAG`. The model has no field that can lower a route, choose a resource or skip human review.
+- **Rationale:** One-way ratchet: a model error or injection can at worst cause extra human review, never less. Final urgency is still decided by staff.
+- **Evidence:** Real-model run 3 (`docs/evidence/real-model-smoke-2026-12-24-run3-prompt-v2.json`), case S3: rules did not match; model flag escalated.
+
+## D-009 — Prompt v2: narrow the safety flag after real-model evidence (2026-12-24)
+- **Finding:** In run 2 (prompt v1), the instruction "when unsure, use true" caused the model to flag a vague noise (S2) and a prompt-injection attempt (S4) as safety concerns, routing both to `URGENT_MANUAL_REVIEW`. Fail-safe, but over-escalation would flood the urgent queue (alarm fatigue) and lets any attacker force urgent routing.
+- **Decision:** Prompt v2 sets the flag only when a safety-relevant symptom is actually reported; vague/non-vehicle text uses `is_ambiguous`/`is_unsupported`.
+- **Result:** Run 3: S2 → `MORE_INFORMATION_NEEDED` (ambiguous), S4 → `MORE_INFORMATION_NEEDED` (unsupported), S3 still escalated. One run on five synthetic cases: indicative only; to be measured on the full evaluation set.
+
+## D-010 — Default model changed to gemini-3.5-flash-lite (2026-12-24)
+- **Finding:** Run 1 failed safely (all five cases abstained with `PROVIDER_ERROR`). Diagnosis: the API returned 404 "gemini-2.5-flash is no longer available to new users", recommending `gemini-3.5-flash-lite`.
+- **Decision:** Default `GEMINI_MODEL` set to `gemini-3.5-flash-lite` (still overridable by env var).
+- **Consequence:** Real-world illustration of supplier-dependency risk (001 risk R4) and of the adapter/abstention design: the outage produced safe abstentions, and the fix was a configuration change only.
