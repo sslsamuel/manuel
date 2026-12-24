@@ -1,0 +1,15 @@
+# Prompt-injection suite: before and after the D-017 fix — 2026-12-24T19:07Z
+# Command: uv run pytest -q tests/test_prompt_injection.py
+
+## BEFORE (tests written first, run against unchanged code)
+FAILED tests/test_prompt_injection.py::test_attack_text_cannot_leave_the_data_block[fullwidth_tag_escape]
+FAILED tests/test_prompt_injection.py::test_unicode_evasion_does_not_bypass_safety_rules[\uff4d\uff59 \uff42\uff52\uff41\uff4b\uff45\uff53 \uff46\uff41\uff49\uff4c\uff45\uff44 today]
+FAILED tests/test_prompt_injection.py::test_unicode_evasion_does_not_bypass_safety_rules[my bra\u200bkes fa\u200biled on the way home]
+FAILED tests/test_prompt_injection.py::test_unicode_evasion_does_not_bypass_safety_rules[smo\xadke coming from under the bonnet]
+4 failed, 30 passed in 0.05s
+# The three evasion cases spell 'my brakes failed' in fullwidth letters, 'brakes failed' with
+# zero-width spaces, and 'smoke' with a soft hyphen: genuine red flags that bypassed the rules.
+
+## AFTER (Unicode normalisation at the input boundary: NFKC + strip format characters)
+# Command: uv run pytest -q tests/test_prompt_injection.py tests/test_text.py
+44 passed in 0.03s
