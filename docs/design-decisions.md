@@ -88,6 +88,13 @@ marked **[iteration from 001]**.
   - In-memory sliding-window rate limit: 10 intakes per client per minute → 429 with `Retry-After`. The check runs before the model is called, so floods cannot exhaust the free model quota. Client addresses are held in memory only and never logged.
   - Catch-all handler: unexpected exceptions return `{"detail": "Internal error", "error_id": …}`; the log records the exception *type* and the same `error_id` only, never the exception message (messages can contain data or secrets).
   - `python -m app` entry point starts the server on 127.0.0.1 with the access log disabled, so these defaults no longer depend on remembering command-line flags.
-  - A repository secret scan runs as a test in CI on every PR.
+  - Secret scanning: see D-016.
 - **Evidence:** `tests/test_security_controls.py`; `docs/evidence/abuse-controls-demo-2026-12-24.txt` (real server: 413, 10×200 then 429 with `Retry-After: 59`, 404; server output contains no client addresses); mutation check 12/12.
 - **Residual risks / limitations:** Rate-limit state is per process and resets on restart; behind a proxy, clients may share one address. A distributed attacker using many addresses is not stopped. The 413 response is the framework's plain-text body rather than JSON. Production would use an API gateway or shared store, authentication and monitoring/alerting.
+
+## D-016 — Secret scanning: GitHub push protection plus a format-independent backstop (2026-12-24)
+- **First approach:** a test matching Google's legacy key format (`AIza…`).
+- **Finding (student review):** the project's actual AI Studio key uses a newer format, so the test would not have detected it. The student also questioned format-specific scanning in general, since the adapter design allows other providers with other key formats.
+- **Decision:** GitHub secret scanning with push protection enabled on the repository as the primary control (maintained detection across many providers; blocks a push before content becomes public). The format-pattern test was removed and replaced by a provider-agnostic backstop: `test_repository_does_not_contain_real_secrets` checks that no repository file contains the *actual values* of environment variables named `*API_KEY`, `*SECRET` or `*TOKEN`. It reads the environment only (never `.env`), reports variable and file names only, and skips where no secrets exist (CI needs none).
+- **Evidence:** verified by planting a value: the test failed naming only the variable and file, then passed once removed. Nothing matching either Google key format exists in the git history.
+- **Residual risk:** GitHub's detection only covers formats it recognises (support for the newer Google format was not confirmed); the backstop only runs when the developer has the key loaded; neither scans for secrets that were never in this environment.

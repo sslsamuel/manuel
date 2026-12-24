@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 from pathlib import Path
 
@@ -176,21 +177,41 @@ def test_unknown_route_logged_and_generic(client: TestClient, caplog: pytest.Log
     assert _audit_events(caplog)[-1]["status"] == 404
 
 
-_GOOGLE_KEY = re.compile(r"AIza[0-9A-Za-z_\-]{35}")
+# Secret scanning strategy (D-015): GitHub secret scanning with push protection is
+# the primary control (maintained detection for many providers' key formats).
+# This test is a provider-agnostic local backstop: instead of guessing key
+# formats, it checks that no repository file contains the ACTUAL secret values
+# in use, whatever provider issued them.
+_SECRET_ENV_NAME = re.compile(r"(API_KEY|SECRET|TOKEN)$")
 _SKIP_DIRS = {".git", ".venv", "private", "__pycache__", ".pytest_cache"}
 
 
-def test_repository_contains_no_api_keys() -> None:
-    """Lightweight secret scan of committed-type files (CI runs this on every PR)."""
-    offenders = []
+def _repo_text_files() -> list[tuple[str, str]]:
+    """Text files that could be committed. Never opens .env (it holds the real key)."""
+    files = []
     for path in ROOT.rglob("*"):
-        if path.is_dir() or _SKIP_DIRS.intersection(path.relative_to(ROOT).parts) or path.name == ".env":
+        rel = path.relative_to(ROOT)
+        if path.is_dir() or _SKIP_DIRS.intersection(rel.parts) or path.name == ".env":
             continue
         try:
-            text = path.read_text(encoding="utf-8")
+            files.append((str(rel), path.read_text(encoding="utf-8")))
         except (UnicodeDecodeError, OSError):
             continue
-        for match in _GOOGLE_KEY.findall(text):
-            if "FAKE" not in match:
-                offenders.append(str(path.relative_to(ROOT)))
-    assert offenders == []
+    return files
+
+
+def test_repository_does_not_contain_real_secrets() -> None:
+    """Exact-value scan for every secret in the environment, any provider or format.
+
+    Uses environment variables whose names end in API_KEY, SECRET or TOKEN; reads
+    them from the environment only, never from .env. Skipped when none are set
+    (e.g. CI, which needs no secrets). To run locally with your key loaded:
+        set -a; source .env; set +a; uv run pytest -k real_secrets
+    The failure message lists variable and file names only, never values.
+    """
+    secrets = {name: value.strip() for name, value in os.environ.items() if _SECRET_ENV_NAME.search(name) and len(value.strip()) >= 16}
+    if not secrets:
+        pytest.skip("no API_KEY/SECRET/TOKEN environment variables set")
+    files = _repo_text_files()
+    offenders = sorted({f"{name} in {file}" for name, value in secrets.items() for file, text in files if value in text})
+    assert offenders == [], f"real secret values found: {offenders}"
