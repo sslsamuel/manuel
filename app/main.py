@@ -1,20 +1,28 @@
 """FastAPI application exposing POST /intake (FR-09).
 
-Run locally:  uv run uvicorn app.main:app --reload
+Run locally:  uv run uvicorn app.main:app --reload --no-access-log
+(--no-access-log: uvicorn's access log records client IP addresses; the
+metadata-only audit log in app/audit.py replaces it.)
 """
 
 from __future__ import annotations
 
+import time
 from functools import lru_cache
+from typing import Any
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.audit import configure_logging, log_intake, log_rejection
 from app.config import Settings, load_dotenv
 from app.llm.base import ExtractionProvider
+from app.llm.prompt import PROMPT_VERSION
 from app.pipeline import process_intake
 from app.schemas import IntakeRequest, PreparationSheet
+
+configure_logging()
 
 app = FastAPI(
     title="Manuel AI",
@@ -43,13 +51,38 @@ def get_provider() -> ExtractionProvider | None:
     return build_provider(Settings.from_env())
 
 
+_KNOWN_FIELDS = frozenset(IntakeRequest.model_fields)
+
+
+def _field_name(loc: tuple[Any, ...]) -> str:
+    return ".".join(str(p) for p in loc if p != "body")[:60]
+
+
+def _loggable_field(name: str) -> str:
+    """Field names of unexpected fields are attacker-controlled text, so they are not logged."""
+    return name if name.split(".")[0] in _KNOWN_FIELDS else "<unexpected_field>"
+
+
 @app.exception_handler(RequestValidationError)
-async def sanitised_validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+async def sanitised_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
     """Return field locations and error types only: never echo submitted values (NFR-05, NFR-01)."""
-    errors = [{"field": ".".join(str(p) for p in e["loc"] if p != "body"), "error": e["type"]} for e in exc.errors()]
+    errors = [{"field": _field_name(e["loc"]), "error": e["type"]} for e in exc.errors()]
+    log_rejection(
+        path=request.url.path,
+        status=422,
+        errors=[{"field": _loggable_field(e["field"]), "error": e["error"]} for e in errors],
+    )
     return JSONResponse(status_code=422, content={"detail": "Invalid request", "errors": errors})
 
 
 @app.post("/intake", response_model=PreparationSheet)
 def intake(request: IntakeRequest, provider: ExtractionProvider | None = Depends(get_provider)) -> PreparationSheet:
-    return process_intake(request, provider)
+    started = time.perf_counter()
+    sheet = process_intake(request, provider)
+    log_intake(
+        sheet,
+        latency_ms=round((time.perf_counter() - started) * 1000),
+        prompt_version=PROMPT_VERSION,
+        description_chars=len(request.description),
+    )
+    return sheet

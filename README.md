@@ -32,7 +32,7 @@ they use a fake provider from `tests/fakes.py`.
 ## Run the API
 
 ```bash
-uv run uvicorn app.main:app --reload
+uv run uvicorn app.main:app --reload --no-access-log   # access log would record client IPs
 # open http://127.0.0.1:8000/docs for interactive API docs
 curl -s -X POST http://127.0.0.1:8000/intake -H 'Content-Type: application/json' \
   -d '{"make":"Ford","model":"Focus","description":"The air conditioning is not blowing cold air."}'
