@@ -70,3 +70,14 @@ marked **[iteration from 001]**.
 - **Decision:** Move it to `tests/fakes.py` and remove the setting. The app uses Gemini when a key is configured, otherwise no provider (safe abstention, `PROVIDER_NOT_CONFIGURED`; urgent rules still work).
 - **Rationale:** Test doubles should not ship with production code; a canned "offline mode" would make demonstrations misleading. Raised by the student during review of the Sprint 2 file structure.
 - **Consequences:** Provider selection extracted into `build_provider(settings)` so it is testable without reading the developer's `.env`. A test checks that no `app/` module imports test code.
+
+## D-013 — Allowlisted, metadata-only audit logging (2026-12-24)
+- **Decision:** One JSON log line per request built from an explicit field allowlist (request ID, route, reason codes, AI used, model ID, prompt version, latency, redaction *types*, description length). Emitting any other field raises an error (fail closed). Rejected requests log field names and error types only; names of unexpected fields are replaced with `<unexpected_field>` because they are attacker-controlled text. HTTP-client library loggers are raised to WARNING; the uvicorn access log is disabled in the documented run command because it records client IP addresses.
+- **Rationale:** UK GDPR data minimisation: logs are needed for monitoring and a future shadow-mode pilot, not for identity. An allowlist is safer than a denylist because new fields are excluded by default.
+- **Evidence:** `tests/test_logging.py`; `docs/evidence/audit-log-sample-2026-12-24.txt` (complete process output of a real run: two metadata lines, zero matches for the synthetic identifiers); mutation check 8/8.
+- **Residual risk:** Request IDs and timings could still be correlated with other systems' logs; log retention and access control are out of PoC scope.
+
+## D-014 — Detect lowercase current-format plates (2026-12-24)
+- **Context:** Plates were matched uppercase-only to avoid redacting car talk such as "my x5 has" (D-001 era pii.py). Raised by the student in review.
+- **Decision:** Match the current format (`AB12 CDE`) case-insensitively; keep the older prefix format (`A123 BCD`) uppercase-only, since that format is where lowercase false positives occur.
+- **Evidence:** `tests/test_pii.py` (lowercase current plates redacted; "my x5 has", "the a4 and c200", "mk7 golf" untouched; lowercase older plates documented as a known miss).

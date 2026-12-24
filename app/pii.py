@@ -15,11 +15,13 @@ from dataclasses import dataclass
 PII_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("EMAIL", re.compile(r"\b[\w.+-]+@[\w-]+(\.[\w-]+)+\b")),
     ("VIN", re.compile(r"\b(?=[A-HJ-NPR-Z0-9]*\d)(?=[A-HJ-NPR-Z0-9]*[A-HJ-NPR-Z])[A-HJ-NPR-Z0-9]{17}\b")),
-    # Current UK format (AB12 CDE) and older prefix format (A123 BCD).
-    # Uppercase only: case-insensitive matching redacted ordinary text such as
-    # "my X5 has". Lowercase plates are a known miss; some uppercase tokens
-    # (e.g. "A4 4WD" as a postcode) still over-redact, which fails privacy-safe.
-    ("REGISTRATION", re.compile(r"\b([A-Z]{2}\d{2}\s?[A-Z]{3}|[A-Z]\d{1,3}\s?[A-Z]{3})\b")),
+    # Current UK format (AB12 CDE) matches in any case: two letters directly
+    # followed by two digits and three letters rarely occurs in ordinary text.
+    # The older prefix format (A123 BCD) stays uppercase-only, because in
+    # lowercase it matches car talk such as "my x5 has" or "the a4 and".
+    # Some uppercase tokens (e.g. "A4 4WD" as a postcode) still over-redact,
+    # which fails privacy-safe.
+    ("REGISTRATION", re.compile(r"\b((?i:[A-Z]{2}\d{2}\s?[A-Z]{3})|[A-Z]\d{1,3}\s?[A-Z]{3})\b")),
     ("POSTCODE", re.compile(r"\b[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}\b")),
     ("PHONE", re.compile(r"(?<![\w+])(\+44\s?\(?0?\)?|0)(\d[\s-]?){9,10}(?!\d)")),
     # Names introduced by a cue phrase, e.g. "my name is Jane Smith".

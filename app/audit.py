@@ -1,0 +1,90 @@
+"""Metadata-only audit logging (NFR-01).
+
+Every log event is built from an explicit ALLOWLIST of non-identifying fields.
+Free text (descriptions, extracted symptoms, summaries) and submitted values
+are never logged: a field that is not on the allowlist cannot be emitted.
+
+Third-party HTTP client loggers are raised to WARNING so request details are
+not written at INFO level by libraries.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import sys
+from datetime import datetime, timezone
+from typing import Any
+
+from app.schemas import PreparationSheet
+
+AUDIT_LOGGER_NAME = "manuel.audit"
+audit_logger = logging.getLogger(AUDIT_LOGGER_NAME)
+
+INTAKE_FIELDS: frozenset[str] = frozenset(
+    {
+        "event",
+        "ts",
+        "request_id",
+        "route",
+        "reason_codes",
+        "ai_used",
+        "model_id",
+        "prompt_version",
+        "latency_ms",
+        "redaction_types",
+        "description_chars",
+    }
+)
+REJECTION_FIELDS: frozenset[str] = frozenset({"event", "ts", "path", "status", "errors"})
+
+_NOISY_LIBRARY_LOGGERS = ("httpx", "httpx2", "httpcore", "google_genai", "google.auth", "urllib3")
+
+
+def configure_logging() -> None:
+    """Idempotently attach a stdout JSON-lines handler to the audit logger."""
+    if not any(getattr(h, "_manuel_audit", False) for h in audit_logger.handlers):
+        handler = logging.StreamHandler(sys.stdout)
+        handler.setFormatter(logging.Formatter("%(message)s"))
+        handler._manuel_audit = True  # type: ignore[attr-defined]
+        audit_logger.addHandler(handler)
+    audit_logger.setLevel(logging.INFO)
+    for name in _NOISY_LIBRARY_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+
+def _emit(event: dict[str, Any], allowed: frozenset[str]) -> dict[str, Any]:
+    unexpected = set(event) - allowed
+    if unexpected:  # programming error: fail closed rather than log an unvetted field
+        raise ValueError(f"audit event contains non-allowlisted fields: {sorted(unexpected)}")
+    audit_logger.info(json.dumps(event, sort_keys=True))
+    return event
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+def log_intake(sheet: PreparationSheet, latency_ms: int, prompt_version: str, description_chars: int) -> dict[str, Any]:
+    return _emit(
+        {
+            "event": "intake",
+            "ts": _now(),
+            "request_id": sheet.request_id,
+            "route": sheet.route.value,
+            "reason_codes": [code.value for code in sheet.reason_codes],
+            "ai_used": sheet.ai_used,
+            "model_id": sheet.model_id,
+            "prompt_version": prompt_version if sheet.ai_used else None,
+            "latency_ms": latency_ms,
+            "redaction_types": list(sheet.redactions_applied),
+            "description_chars": description_chars,
+        },
+        INTAKE_FIELDS,
+    )
+
+
+def log_rejection(path: str, status: int, errors: list[dict[str, str]]) -> dict[str, Any]:
+    """Log a rejected request: field names and error types only, never values."""
+    safe_errors = [{"field": e["field"], "error": e["error"]} for e in errors]
+    return _emit({"event": "request_rejected", "ts": _now(), "path": path, "status": status, "errors": safe_errors}, REJECTION_FIELDS)

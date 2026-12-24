@@ -24,7 +24,7 @@ evaluation. Priority uses MoSCoW. "Verified by" is filled in as tests are writte
 
 | ID | Requirement | Priority | Verified by |
 |---|---|---|---|
-| NFR-01 | Data minimisation: no identity/contact fields in the API; raw descriptions are not persisted by default; logs contain only request ID, route, reason codes, model version and timing. | M | |
+| NFR-01 | Data minimisation: no identity/contact fields in the API; raw descriptions are not persisted by default; logs contain only request ID, route, reason codes, model version and timing. | M | `tests/test_logging.py`, `tests/test_schemas.py`; `docs/evidence/audit-log-sample-2026-12-24.txt` |
 | NFR-02 | Untrusted input: user text is passed to the model as delimited data separate from instructions; routing decisions never depend on model free text. | M | `tests/test_pipeline.py` (delimiting, injection) |
 | NFR-03 | Secrets are loaded from environment variables only and never appear in responses, logs or the repository. | M | |
 | NFR-04 | Abuse resistance: request body size limit, simple per-client rate limit, provider timeout and bounded retries. | M | |

@@ -31,8 +31,15 @@ def test_pii_redacted(text: str, secret: str, label: str) -> None:
     assert label in result.redacted_types
 
 
-def test_vehicle_text_not_over_redacted() -> None:
-    text = "My X5 has 82000 miles and the A4 next door is fine. Pedal at 30 mph."
+@pytest.mark.parametrize(
+    "text",
+    [
+        "My X5 has 82000 miles and the A4 next door is fine. Pedal at 30 mph.",
+        "my x5 has a rattle and the a4 and c200 are fine",  # lowercase older-format lookalikes
+        "the mk7 golf did 45000 miles in 2019 and now the abs light flickers",
+    ],
+)
+def test_vehicle_text_not_over_redacted(text: str) -> None:
     result = redact(text)
     assert result.text == text
     assert result.redacted_types == ()
@@ -43,9 +50,16 @@ def test_multiple_types_in_one_text() -> None:
     assert set(result.redacted_types) == {"EMAIL", "PHONE", "REGISTRATION"}
 
 
-def test_known_limitation_lowercase_plate_missed() -> None:
-    """Documented: lowercase registrations are not detected (trade-off against false positives)."""
-    assert "ab12 cde" in redact("reg ab12 cde").text
+@pytest.mark.parametrize("text", ["reg ab12 cde", "reg is Ab12cde"])
+def test_lowercase_current_format_plate_redacted(text: str) -> None:
+    result = redact(text)
+    assert "REGISTRATION" in result.redacted_types
+    assert "ab12" not in result.text.lower()
+
+
+def test_known_limitation_lowercase_older_format_plate_missed() -> None:
+    """Documented: lowercase older-format plates are not detected (avoids redacting 'my x5 has')."""
+    assert "a123 bcd" in redact("old plate a123 bcd").text
 
 
 def test_known_limitation_uncued_name_missed() -> None:

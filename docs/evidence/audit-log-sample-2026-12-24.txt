@@ -1,0 +1,7 @@
+# Audit log sample — 2026-12-24T15:48Z
+# Complete stdout+stderr of a process sending two requests through the app with the real Gemini provider:
+#  1) valid intake whose description contained a synthetic name, phone number (Ofcom drama range) and plate
+#  2) the same request with an unexpected 'email' field (rejected with 422)
+# Searched for the synthetic values, description text and provider hostname: 0 matches.
+{"ai_used": true, "description_chars": 111, "event": "intake", "latency_ms": 8185, "model_id": "gemini-3.5-flash-lite", "prompt_version": "extraction-v2", "reason_codes": ["SUPPORTED_SYSTEM_IDENTIFIED"], "redaction_types": ["REGISTRATION", "PHONE", "NAME"], "request_id": "83d175ff-18cd-4e15-8047-54944671ae7d", "route": "ROUTINE_DIAGNOSTIC", "ts": "2026-12-24T15:48:14.026+00:00"}
+{"errors": [{"error": "extra_forbidden", "field": "<unexpected_field>"}], "event": "request_rejected", "path": "/intake", "status": 422, "ts": "2026-12-24T15:48:14.030+00:00"}

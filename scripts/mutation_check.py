@@ -54,6 +54,18 @@ MUTATIONS: list[tuple[str, str, str, str]] = [
         "if False:",
     ),
     (
+        "Audit log never records the description (NFR-01)",
+        "app/main.py",
+        "    return sheet",
+        "    import logging; logging.getLogger('manuel.audit').info(request.description)\n    return sheet",
+    ),
+    (
+        "Attacker-controlled field names not logged (NFR-01)",
+        "app/main.py",
+        'return name if name.split(".")[0] in _KNOWN_FIELDS else "<unexpected_field>"',
+        "return name",
+    ),
+    (
         "Model safety flag escalates (D-008)",
         "app/pipeline.py",
         "if extraction.possible_safety_concern:",

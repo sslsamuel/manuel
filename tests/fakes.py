@@ -49,6 +49,8 @@ class MockProvider:
     def extract(self, payload: PromptPayload) -> str:
         self.calls.append(payload)
         result = self._responder(payload) if self._responder else self._response
+        if isinstance(result, ProviderError):
+            raise result  # keep the original message so tests can check it never leaks
         if isinstance(result, Exception):
             raise ProviderError("mock provider failure") from result
         if isinstance(result, dict):
