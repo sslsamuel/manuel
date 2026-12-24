@@ -25,8 +25,9 @@ uv run pytest           # run the test suite (AI provider is mocked)
 Copy `.env.example` to `.env`. Only `GEMINI_API_KEY` is required for real AI
 calls (free Google AI Studio key). Without a key, AI-dependent requests safely
 return `MORE_INFORMATION_NEEDED` (`PROVIDER_NOT_CONFIGURED`); urgent red-flag
-cases still work because they never call the model. Set
-`MANUEL_LLM_PROVIDER=mock` to run fully offline.
+cases still work because they never call the model. Optional:
+`GEMINI_MODEL` overrides the default model. Automated tests never need a key:
+they use a fake provider from `tests/fakes.py`.
 
 ## Run the API
 
