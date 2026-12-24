@@ -60,12 +60,14 @@ class GeminiProvider:
         if not api_key:
             raise ValueError("Gemini API key is required")
         self.model_id = model_id
-        self._max_output_tokens = max_output_tokens
+        self.timeout_ms = int(timeout_seconds * 1000)
+        self.max_attempts = max_attempts
+        self.max_output_tokens = max_output_tokens
         self._client = genai.Client(
             api_key=api_key,
             http_options=types.HttpOptions(
-                timeout=int(timeout_seconds * 1000),  # milliseconds
-                retry_options=types.HttpRetryOptions(attempts=max_attempts),  # bounded retries
+                timeout=self.timeout_ms,  # milliseconds
+                retry_options=types.HttpRetryOptions(attempts=self.max_attempts),  # bounded retries
             ),
         )
 
@@ -77,7 +79,7 @@ class GeminiProvider:
                 config=types.GenerateContentConfig(
                     system_instruction=payload.system_instruction,
                     temperature=0.0,
-                    max_output_tokens=self._max_output_tokens,
+                    max_output_tokens=self.max_output_tokens,
                     response_mime_type="application/json",
                     response_json_schema=RESPONSE_JSON_SCHEMA,
                 ),

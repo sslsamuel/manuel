@@ -1,26 +1,33 @@
 """FastAPI application exposing POST /intake (FR-09).
 
-Run locally:  uv run uvicorn app.main:app --reload --no-access-log
-(--no-access-log: uvicorn's access log records client IP addresses; the
-metadata-only audit log in app/audit.py replaces it.)
+Run locally:  uv run python -m app
+(starts uvicorn on 127.0.0.1 with the access log disabled; see app/__main__.py)
 """
 
 from __future__ import annotations
 
 import time
+import uuid
 from functools import lru_cache
 from typing import Any
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.audit import configure_logging, log_intake, log_rejection
+from app.audit import configure_logging, log_intake, log_internal_error, log_rejection
 from app.config import Settings, load_dotenv
 from app.llm.base import ExtractionProvider
 from app.llm.prompt import PROMPT_VERSION
 from app.pipeline import process_intake
+from app.ratelimit import SlidingWindowRateLimiter, retry_after_header
 from app.schemas import IntakeRequest, PreparationSheet
+
+# NFR-04 abuse limits. A valid intake is well under 8 KiB (description <= 1000
+# characters); anything larger is rejected with 413 before it is parsed.
+MAX_BODY_BYTES = 8 * 1024
+INTAKE_REQUESTS_PER_MINUTE = 10
 
 configure_logging()
 
@@ -28,7 +35,10 @@ app = FastAPI(
     title="Manuel AI",
     version="0.1.0",
     description="Human-supervised vehicle intake PoC. All outputs are provisional and require staff approval.",
+    max_body_size=MAX_BODY_BYTES,
 )
+
+intake_rate_limiter = SlidingWindowRateLimiter(limit=INTAKE_REQUESTS_PER_MINUTE, window_seconds=60.0)
 
 
 def build_provider(settings: Settings) -> ExtractionProvider | None:
@@ -49,6 +59,18 @@ def get_provider() -> ExtractionProvider | None:
     """Build the provider once per process from the environment (and .env if present)."""
     load_dotenv()
     return build_provider(Settings.from_env())
+
+
+def enforce_intake_rate_limit(request: Request) -> None:
+    """Per-client limit; the client address is used in memory only, never logged."""
+    client_key = request.client.host if request.client else "unknown"
+    wait = intake_rate_limiter.check(client_key)
+    if wait is not None:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many requests. Please try again shortly.",
+            headers={"Retry-After": retry_after_header(wait)},
+        )
 
 
 _KNOWN_FIELDS = frozenset(IntakeRequest.model_fields)
@@ -75,7 +97,22 @@ async def sanitised_validation_error(request: Request, exc: RequestValidationErr
     return JSONResponse(status_code=422, content={"detail": "Invalid request", "errors": errors})
 
 
-@app.post("/intake", response_model=PreparationSheet)
+@app.exception_handler(StarletteHTTPException)
+async def logged_http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    """4xx responses raised by the app or framework (404, 405, 413, 429): log status only."""
+    log_rejection(path=request.url.path, status=exc.status_code, errors=[])
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail}, headers=exc.headers)
+
+
+@app.exception_handler(Exception)
+async def sanitised_internal_error(request: Request, exc: Exception) -> JSONResponse:
+    """Any unexpected failure: generic message plus an error ID; no stack trace or exception text (NFR-05)."""
+    error_id = str(uuid.uuid4())
+    log_internal_error(path=request.url.path, error_type=type(exc).__name__, error_id=error_id)
+    return JSONResponse(status_code=500, content={"detail": "Internal error", "error_id": error_id})
+
+
+@app.post("/intake", response_model=PreparationSheet, dependencies=[Depends(enforce_intake_rate_limit)])
 def intake(request: IntakeRequest, provider: ExtractionProvider | None = Depends(get_provider)) -> PreparationSheet:
     started = time.perf_counter()
     sheet = process_intake(request, provider)
