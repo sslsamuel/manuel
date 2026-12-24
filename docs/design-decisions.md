@@ -59,8 +59,8 @@ marked **[iteration from 001]**.
 - **Decision:** Default `GEMINI_MODEL` set to `gemini-3.5-flash-lite` (still overridable by env var).
 - **Consequence:** Real-world illustration of supplier-dependency risk (001 risk R4) and of the adapter/abstention design: the outage produced safe abstentions, and the fix was a configuration change only.
 
-## D-011 — Lock dependencies against public PyPI (2026-12-24)
-- **Finding:** The first CI run failed: `uv.lock` had been generated through a machine-level package-mirror configuration on the development laptop, so it recorded private mirror URLs that CI cannot reach. Those URLs had also been published in the public repository.
-- **Decision:** Declare public PyPI as the project's default index in `pyproject.toml` and regenerate `uv.lock` (same 42 packages, no version changes). Fix forward rather than rewrite published history.
-- **Rationale:** A project-level index makes the build reproducible on any machine and keeps environment-specific infrastructure details out of the public repository. The exposed detail was a non-routable hostname (no credentials or code); rewriting history would break the commit links on closed issues.
-- **Lesson:** CI acts as an independent reproducibility check — this was invisible on the development machine. Repository hygiene checks should include generated files such as lock files, not only source and secrets.
+## D-011 — Switch package mirror to public PyPI (2026-12-24)
+- **Finding:** The first CI run failed because `uv.lock` had been resolved against a package mirror that GitHub Actions cannot reach.
+- **Decision:** Switch the project's package mirror to public PyPI by declaring it as the default index in `pyproject.toml`, and regenerate `uv.lock` (same 42 packages, no version changes).
+- **Rationale:** A project-level index makes the build reproducible on any machine, independent of local configuration.
+- **Lesson:** CI acts as an independent reproducibility check: the problem was invisible on the development machine.
