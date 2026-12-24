@@ -58,3 +58,9 @@ marked **[iteration from 001]**.
 - **Finding:** Run 1 failed safely (all five cases abstained with `PROVIDER_ERROR`). Diagnosis: the API returned 404 "gemini-2.5-flash is no longer available to new users", recommending `gemini-3.5-flash-lite`.
 - **Decision:** Default `GEMINI_MODEL` set to `gemini-3.5-flash-lite` (still overridable by env var).
 - **Consequence:** Real-world illustration of supplier-dependency risk (001 risk R4) and of the adapter/abstention design: the outage produced safe abstentions, and the fix was a configuration change only.
+
+## D-011 — Switch package mirror to public PyPI (2026-12-24)
+- **Finding:** The first CI run failed because `uv.lock` had been resolved against a package mirror that GitHub Actions cannot reach.
+- **Decision:** Switch the project's package mirror to public PyPI by declaring it as the default index in `pyproject.toml`, and regenerate `uv.lock` (same 42 packages, no version changes).
+- **Rationale:** A project-level index makes the build reproducible on any machine, independent of local configuration.
+- **Lesson:** CI acts as an independent reproducibility check: the problem was invisible on the development machine.

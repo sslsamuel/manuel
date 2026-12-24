@@ -19,3 +19,10 @@ dev = [
     "httpx>=0.29.0",
     "pytest>=9.2.0",
 ]
+
+# Resolve from public PyPI regardless of local uv configuration,
+# so uv.lock is reproducible in CI (D-011).
+[[tool.uv.index]]
+name = "pypi"
+url = "https://pypi.org/simple"
+default = true
