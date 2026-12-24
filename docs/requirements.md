@@ -25,7 +25,7 @@ evaluation. Priority uses MoSCoW. "Verified by" is filled in as tests are writte
 | ID | Requirement | Priority | Verified by |
 |---|---|---|---|
 | NFR-01 | Data minimisation: no identity/contact fields in the API; raw descriptions are not persisted by default; logs contain only request ID, route, reason codes, model version and timing. | M | `tests/test_logging.py`, `tests/test_schemas.py`; `docs/evidence/audit-log-sample-2026-12-24.txt` |
-| NFR-02 | Untrusted input: user text is passed to the model as delimited data separate from instructions; routing decisions never depend on model free text. | M | `tests/test_pipeline.py` (delimiting, injection) |
+| NFR-02 | Untrusted input: user text is passed to the model as delimited data separate from instructions; routing decisions never depend on model free text. | M | `tests/test_pipeline.py`, `tests/test_prompt_injection.py`, `tests/test_text.py`; `docs/evidence/prompt-injection-before-after-2026-12-24.txt` |
 | NFR-03 | Secrets are loaded from environment variables only and never appear in responses, logs or the repository. | M || `tests/test_security_controls.py` (adapter hides SDK errors, 500 without key, repo secret scan), `tests/test_config.py` |
 | NFR-04 | Abuse resistance: request body size limit, simple per-client rate limit, provider timeout and bounded retries. | M || `tests/test_security_controls.py` (413, 429, timeout/retry config); `docs/evidence/abuse-controls-demo-2026-12-24.txt` |
 | NFR-05 | Errors returned to clients are sanitised (no stack traces, provider messages or keys). | M | `tests/test_api.py` (422 without echo), `tests/test_security_controls.py` (generic 500, 404) |

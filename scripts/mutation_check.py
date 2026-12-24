@@ -90,6 +90,12 @@ MUTATIONS: list[tuple[str, str, str, str]] = [
         "raise ProviderError(str(exc))",
     ),
     (
+        "Unicode normalisation before safety screen (D-017)",
+        "app/schemas.py",
+        "BeforeValidator(lambda v: normalise_text(v) if isinstance(v, str) else v),",
+        "BeforeValidator(lambda v: v),",
+    ),
+    (
         "Model safety flag escalates (D-008)",
         "app/pipeline.py",
         "if extraction.possible_safety_concern:",

@@ -11,7 +11,9 @@ from datetime import date
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
+
+from app.text import normalise_text
 
 MAX_DESCRIPTION_CHARS = 1000
 MIN_DESCRIPTION_CHARS = 10
@@ -93,7 +95,12 @@ class IntakeRequest(BaseModel):
     year: int | None = Field(default=None, ge=1950, le=date.today().year + 1)
     mileage: int | None = Field(default=None, ge=0, le=500_000)
     warning_lights: list[WarningLight] = Field(default_factory=list, max_length=8)
-    description: str = Field(min_length=MIN_DESCRIPTION_CHARS, max_length=MAX_DESCRIPTION_CHARS)
+    # Normalised BEFORE length checks, so the limits apply to the canonical text (D-017).
+    description: Annotated[
+        str,
+        BeforeValidator(lambda v: normalise_text(v) if isinstance(v, str) else v),
+        Field(min_length=MIN_DESCRIPTION_CHARS, max_length=MAX_DESCRIPTION_CHARS),
+    ]
 
 
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
