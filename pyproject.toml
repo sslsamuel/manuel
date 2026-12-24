@@ -1,0 +1,21 @@
+[project]
+name = "manuel-ai"
+version = "0.1.0"
+description = "Manuel AI - human-supervised vehicle intake PoC (assessment prototype)"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.168.3",
+    "google-genai>=3.11.1",
+    "pydantic>=2.14.4",
+    "uvicorn>=0.58.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]
