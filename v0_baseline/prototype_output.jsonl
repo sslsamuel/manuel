@@ -1,0 +1,4 @@
+{"input": "Brake pedal feels spongy", "expected": "URGENT_MANUAL_REVIEW", "result": {"urgency": "URGENT_MANUAL_REVIEW", "provisional_resource": "technician review", "human_approval_required": true, "system": "braking"}, "passed": true}
+{"input": "Air conditioning is not cold", "expected": "ROUTINE_DIAGNOSTIC", "result": {"urgency": "ROUTINE_DIAGNOSTIC", "provisional_resource": "climate-control diagnostic bay", "human_approval_required": true, "system": "climate control"}, "passed": true}
+{"input": "It makes a funny noise sometimes", "expected": "MORE_INFORMATION_NEEDED", "result": {"urgency": "MORE_INFORMATION_NEEDED", "provisional_resource": "service-advisor clarification", "human_approval_required": true, "system": null}, "passed": true}
+{"summary": {"cases": 3, "checks_passed": 3}}
