@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from app.llm.base import ProviderError
-from app.llm.mock import MockProvider, default_extraction
+from tests.fakes import MockProvider, default_extraction
 from app.pipeline import process_intake
 from app.resources import CLARIFICATION_RESOURCE, URGENT_RESOURCE
 from app.schemas import ReasonCode, Route

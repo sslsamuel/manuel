@@ -7,7 +7,7 @@ import json
 import pytest
 
 from app.extraction import ExtractionInvalid, ExtractionPolicyViolation, parse_extraction
-from app.llm.mock import default_extraction
+from tests.fakes import default_extraction
 
 
 def test_valid_output_parses() -> None:

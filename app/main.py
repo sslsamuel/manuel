@@ -13,7 +13,6 @@ from fastapi.responses import JSONResponse
 
 from app.config import Settings, load_dotenv
 from app.llm.base import ExtractionProvider
-from app.llm.mock import MockProvider
 from app.pipeline import process_intake
 from app.schemas import IntakeRequest, PreparationSheet
 
@@ -24,18 +23,24 @@ app = FastAPI(
 )
 
 
+def build_provider(settings: Settings) -> ExtractionProvider | None:
+    """Real Gemini provider if a key is configured, otherwise None (safe abstention).
+
+    There is deliberately no fake/offline mode in the app (D-012): test doubles
+    live in tests/ only.
+    """
+    if not settings.gemini_api_key:
+        return None
+    from app.llm.gemini import GeminiProvider  # imported lazily: unit tests never construct the SDK client
+
+    return GeminiProvider(api_key=settings.gemini_api_key, model_id=settings.gemini_model)
+
+
 @lru_cache(maxsize=1)
 def get_provider() -> ExtractionProvider | None:
-    """Build the configured provider once. Returns None if not configured (safe abstention)."""
+    """Build the provider once per process from the environment (and .env if present)."""
     load_dotenv()
-    settings = Settings.from_env()
-    if settings.provider == "mock":
-        return MockProvider()
-    if settings.provider == "gemini" and settings.gemini_api_key:
-        from app.llm.gemini import GeminiProvider  # imported lazily: tests never need the SDK client
-
-        return GeminiProvider(api_key=settings.gemini_api_key, model_id=settings.gemini_model)
-    return None
+    return build_provider(Settings.from_env())
 
 
 @app.exception_handler(RequestValidationError)

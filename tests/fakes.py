@@ -1,4 +1,4 @@
-"""Deterministic mock provider for automated tests and offline demos (NFR-06)."""
+"""Fake extraction provider for automated tests only (NFR-06). Not shipped with the app."""
 
 from __future__ import annotations
 

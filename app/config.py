@@ -23,14 +23,12 @@ def load_dotenv(path: Path = Path(".env")) -> None:
 
 @dataclass(frozen=True)
 class Settings:
-    provider: str = "gemini"
     gemini_model: str = DEFAULT_GEMINI_MODEL
     gemini_api_key: str = field(default="", repr=False)  # repr=False: never printed
 
     @classmethod
     def from_env(cls) -> Settings:
         return cls(
-            provider=os.environ.get("MANUEL_LLM_PROVIDER", "gemini").strip().lower(),
             gemini_model=os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip(),
             gemini_api_key=os.environ.get("GEMINI_API_KEY", "").strip(),
         )

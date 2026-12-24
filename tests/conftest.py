@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.llm.mock import MockProvider
+from tests.fakes import MockProvider
 from app.main import app, get_provider
 from app.schemas import IntakeRequest
 

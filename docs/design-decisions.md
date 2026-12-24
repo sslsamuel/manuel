@@ -64,3 +64,9 @@ marked **[iteration from 001]**.
 - **Decision:** Switch the project's package mirror to public PyPI by declaring it as the default index in `pyproject.toml`, and regenerate `uv.lock` (same 42 packages, no version changes).
 - **Rationale:** A project-level index makes the build reproducible on any machine, independent of local configuration.
 - **Lesson:** CI acts as an independent reproducibility check: the problem was invisible on the development machine.
+
+## D-012 — Remove the app's mock provider mode (2026-12-24)
+- **Context:** The fake provider used by tests also lived in `app/` and could be enabled in the running app with `MANUEL_LLM_PROVIDER=mock`. It returned the same canned extraction for every input.
+- **Decision:** Move it to `tests/fakes.py` and remove the setting. The app uses Gemini when a key is configured, otherwise no provider (safe abstention, `PROVIDER_NOT_CONFIGURED`; urgent rules still work).
+- **Rationale:** Test doubles should not ship with production code; a canned "offline mode" would make demonstrations misleading. Raised by the student during review of the Sprint 2 file structure.
+- **Consequences:** Provider selection extracted into `build_provider(settings)` so it is testable without reading the developer's `.env`. A test checks that no `app/` module imports test code.

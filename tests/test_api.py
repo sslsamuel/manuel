@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from app.llm.mock import MockProvider
+from tests.fakes import MockProvider
 
 BASE = {"make": "Ford", "model": "Focus", "year": 2017, "mileage": 82000}
 
