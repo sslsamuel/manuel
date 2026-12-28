@@ -56,8 +56,9 @@ MUTATIONS: list[tuple[str, str, str, str]] = [
     (
         "Audit log never records the description (NFR-01)",
         "app/main.py",
-        "    return sheet",
-        "    import logging; logging.getLogger('manuel.audit').info(request.description)\n    return sheet",
+        "    return IntakeAcknowledgement(reference=outcome.sheet.request_id)",
+        "    import logging; logging.getLogger('manuel.audit').info(request.description)\n"
+        "    return IntakeAcknowledgement(reference=outcome.sheet.request_id)",
     ),
     (
         "Attacker-controlled field names not logged (NFR-01)",
@@ -100,6 +101,42 @@ MUTATIONS: list[tuple[str, str, str, str]] = [
         "app/pipeline.py",
         "if extraction.possible_safety_concern:",
         "if False:",
+    ),
+    (
+        "Case text deleted once a decision is recorded (D-019)",
+        "app/review.py",
+        "case = self._cases.pop(reference, None)",
+        "case = self._cases.get(reference)",
+    ),
+    (
+        "Only one decision per case (D-019)",
+        "app/review.py",
+        "            self._reviewed[reference] = None\n",
+        "",
+    ),
+    (
+        "Pending cases expire after 24 hours (D-019)",
+        "app/review.py",
+        "if oldest.received_at > cutoff:",
+        "if True:",
+    ),
+    (
+        "Rejection requires a reason (FR-10)",
+        "app/review.py",
+        "(self.rejection_reason is None or any(",
+        "(any(",
+    ),
+    (
+        "CSP forbids inline scripts (D-019)",
+        "app/main.py",
+        "script-src 'self';",
+        "script-src 'self' 'unsafe-inline';",
+    ),
+    (
+        "Attacker-chosen URL paths not logged (D-019)",
+        "app/main.py",
+        'return path if path in known else "<other_path>"',
+        "return path",
     ),
 ]
 

@@ -14,9 +14,12 @@ import json
 import logging
 import sys
 from datetime import datetime, timezone
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from app.schemas import PreparationSheet
+
+if TYPE_CHECKING:
+    from app.review import ReviewRecord
 
 AUDIT_LOGGER_NAME = "manuel.audit"
 audit_logger = logging.getLogger(AUDIT_LOGGER_NAME)
@@ -38,6 +41,22 @@ INTAKE_FIELDS: frozenset[str] = frozenset(
 )
 REJECTION_FIELDS: frozenset[str] = frozenset({"event", "ts", "path", "status", "errors"})
 INTERNAL_ERROR_FIELDS: frozenset[str] = frozenset({"event", "ts", "path", "status", "error_type", "error_id"})
+REVIEW_FIELDS: frozenset[str] = frozenset(
+    {
+        "event",
+        "ts",
+        "request_id",
+        "review_id",
+        "decision",
+        "original_route",
+        "final_route",
+        "route_changed",
+        "resource_changed",
+        "slot_changed",
+        "systems_corrected",
+        "rejection_reason",
+    }
+)
 
 _NOISY_LIBRARY_LOGGERS = ("httpx", "httpx2", "httpcore", "google_genai", "google.auth", "urllib3")
 
@@ -96,4 +115,25 @@ def log_internal_error(path: str, error_type: str, error_id: str) -> dict[str, A
     return _emit(
         {"event": "internal_error", "ts": _now(), "path": path, "status": 500, "error_type": error_type, "error_id": error_id},
         INTERNAL_ERROR_FIELDS,
+    )
+
+
+def log_review(record: ReviewRecord) -> dict[str, Any]:
+    """Log a staff decision (metadata only; mirrors the stored review record)."""
+    return _emit(
+        {
+            "event": "review",
+            "ts": _now(),
+            "request_id": record.request_id,
+            "review_id": record.review_id,
+            "decision": record.decision.value,
+            "original_route": record.original_route.value,
+            "final_route": record.final_route.value,
+            "route_changed": record.route_changed,
+            "resource_changed": record.resource_changed,
+            "slot_changed": record.slot_changed,
+            "systems_corrected": record.systems_corrected,
+            "rejection_reason": record.rejection_reason.value if record.rejection_reason else None,
+        },
+        REVIEW_FIELDS,
     )

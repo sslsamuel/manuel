@@ -1,0 +1,69 @@
+/* Manuel AI PoC — plain, accessible styling. Colour is never the only signal. */
+:root {
+  --text: #1b1f24;
+  --muted: #4a5360;
+  --border: #c4cad3;
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --accent: #0b5cad;
+  --urgent-bg: #fde8e8; --urgent-fg: #8a1313;
+  --routine-bg: #e6f4ea; --routine-fg: #14532d;
+  --info-bg: #fff4d6; --info-fg: #6b4300;
+  --focus: #ffbf47;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); background: var(--bg); }
+header { background: var(--panel); border-bottom: 1px solid var(--border); padding: 1rem 1.5rem; }
+header h1 { margin: 0; font-size: 1.4rem; }
+header p { margin: .25rem 0 0; color: var(--muted); }
+main { padding: 1.5rem; max-width: 1200px; margin: 0 auto; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 1.25rem; margin-bottom: 1rem; }
+.panel h2 { margin-top: 0; font-size: 1.15rem; }
+.narrow { max-width: 720px; }
+
+label { display: block; font-weight: 600; margin: .75rem 0 .25rem; }
+.hint { color: var(--muted); font-size: .9rem; margin: .25rem 0; }
+input[type=text], input[type=number], textarea, select { width: 100%; padding: .5rem; font: inherit; border: 1px solid var(--muted); border-radius: 4px; background: #fff; }
+textarea { min-height: 8rem; resize: vertical; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+fieldset { border: 1px solid var(--border); border-radius: 4px; margin: .75rem 0; padding: .5rem .75rem; }
+legend { font-weight: 600; padding: 0 .25rem; }
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .25rem .75rem; }
+.checks label, .radio label { font-weight: normal; margin: 0; display: flex; gap: .4rem; align-items: center; }
+button { font: inherit; font-weight: 600; padding: .55rem 1.1rem; border-radius: 4px; border: 2px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+button.secondary { background: #fff; color: var(--accent); }
+button:disabled { opacity: .6; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.notice { border-left: 4px solid var(--accent); background: #eef4fb; padding: .75rem 1rem; margin: 1rem 0; }
+.error { border-left: 4px solid var(--urgent-fg); background: var(--urgent-bg); color: var(--urgent-fg); padding: .75rem 1rem; margin: 1rem 0; }
+.success { border-left: 4px solid var(--routine-fg); background: var(--routine-bg); padding: .75rem 1rem; margin: 1rem 0; }
+.field-error { color: var(--urgent-fg); font-size: .9rem; margin: .25rem 0 0; }
+
+/* Route badges: icon + text + colour (never colour alone) */
+.route { display: inline-block; font-weight: 700; padding: .35rem .7rem; border-radius: 4px; border: 2px solid currentColor; }
+.route.URGENT_MANUAL_REVIEW { background: var(--urgent-bg); color: var(--urgent-fg); }
+.route.ROUTINE_DIAGNOSTIC { background: var(--routine-bg); color: var(--routine-fg); }
+.route.MORE_INFORMATION_NEEDED { background: var(--info-bg); color: var(--info-fg); }
+.route-banner { font-size: 1.15rem; padding: .6rem 1rem; display: block; margin-bottom: 1rem; }
+
+/* Staff layout */
+.staff-layout { display: grid; grid-template-columns: minmax(16rem, 1fr) 3fr; gap: 1rem; align-items: start; }
+.queue-list { list-style: none; margin: 0; padding: 0; }
+.queue-list li { margin: 0 0 .5rem; }
+.queue-list button { width: 100%; text-align: left; background: #fff; color: var(--text); border: 1px solid var(--border); font-weight: normal; }
+.queue-list button[aria-current="true"] { border: 2px solid var(--accent); }
+.queue-list .meta { display: block; color: var(--muted); font-size: .85rem; }
+dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; margin: .5rem 0; }
+dl.facts dt { font-weight: 600; }
+dl.facts dd { margin: 0; }
+blockquote { margin: .5rem 0; padding: .5rem .75rem; border-left: 4px solid var(--border); background: var(--bg); white-space: pre-wrap; }
+.ai-label { font-size: .9rem; color: var(--info-fg); background: var(--info-bg); padding: .2rem .5rem; border-radius: 4px; display: inline-block; }
+details { margin: .5rem 0; }
+summary { cursor: pointer; font-weight: 600; }
+.decision-extra { margin: .25rem 0 .75rem 1.75rem; }
+[hidden] { display: none !important; }
+
+@media (max-width: 800px) {
+  .staff-layout, .row { grid-template-columns: 1fr; }
+}
