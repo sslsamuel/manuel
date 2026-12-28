@@ -253,6 +253,17 @@ def test_pages_served_with_security_headers(client: TestClient, path: str) -> No
         assert resp.headers[name] == value
 
 
+def test_content_security_policy_blocks_inline_code_and_framing(client: TestClient) -> None:
+    # Expected values are written out here, not read from SECURITY_HEADERS, so a weakened policy fails.
+    csp = client.get("/staff").headers["Content-Security-Policy"]
+    directives = dict(d.strip().split(" ", 1) for d in csp.split(";") if d.strip())
+    assert directives["default-src"] == "'self'"
+    assert directives["script-src"] == "'self'"
+    assert directives["style-src"] == "'self'"
+    assert directives["frame-ancestors"] == "'none'"
+    assert "unsafe-inline" not in csp and "unsafe-eval" not in csp
+
+
 def test_api_responses_also_carry_security_headers(client: TestClient) -> None:
     assert client.get("/staff/queue").headers["X-Content-Type-Options"] == "nosniff"
 

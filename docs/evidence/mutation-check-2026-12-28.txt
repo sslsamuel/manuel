@@ -1,0 +1,27 @@
+# Mutation check output — 2026-12-28T18:15Z
+# Command: uv run python scripts/mutation_check.py
+# Previous run the same day (before adding test_content_security_policy_blocks_inline_code_and_framing):
+#   MISSED   CSP forbids inline scripts (D-019): 228 passed  -> 18/19 caught
+# This run, after adding that test:
+CAUGHT   Safety screen runs before AI (FR-03): 1 failed, 2 passed in 0.31s
+CAUGHT   PII redaction before provider call (FR-04): 1 failed, 30 passed in 0.39s
+CAUGHT   Model output rejects unexpected fields (FR-06): 1 failed, 18 passed in 0.37s
+CAUGHT   Validation errors never echo input (NFR-05): 1 failed, 3 passed in 0.31s
+CAUGHT   Disallowed model statements rejected (FR-06): 1 failed, 25 passed in 0.37s
+CAUGHT   Audit log never records the description (NFR-01): 1 failed, 30 passed in 0.38s
+CAUGHT   Attacker-controlled field names not logged (NFR-01): 1 failed, 32 passed in 0.39s
+CAUGHT   Request body size limit (NFR-04): 1 failed, 198 passed in 0.65s
+CAUGHT   Per-client rate limit (NFR-04): 1 failed, 132 passed in 0.58s
+CAUGHT   Unexpected errors return a generic message (NFR-05): 1 failed, 206 passed in 0.73s
+CAUGHT   Provider errors never carry SDK messages/secrets (NFR-03): 1 failed, 207 passed in 0.74s
+CAUGHT   Unicode normalisation before safety screen (D-017): 1 failed, 82 passed in 0.41s
+CAUGHT   Model safety flag escalates (D-008): 1 failed, 56 passed in 0.41s
+CAUGHT   Case text deleted once a decision is recorded (D-019): 1 failed, 107 passed in 0.43s
+CAUGHT   Only one decision per case (D-019): 1 failed, 107 passed in 0.42s
+CAUGHT   Pending cases expire after 24 hours (D-019): 1 failed, 105 passed in 0.43s
+CAUGHT   Rejection requires a reason (FR-10): 1 failed, 120 passed in 0.43s
+CAUGHT   CSP forbids inline scripts (D-019): 1 failed, 141 passed in 0.63s
+CAUGHT   Attacker-chosen URL paths not logged (D-019): 1 failed, 134 passed in 0.60s
+
+19/19 mutations caught by the test suite
+Clean suite after restore: 229 passed in 0.87s
