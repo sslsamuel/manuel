@@ -9,34 +9,126 @@ that a garage employee must approve, edit or reject.
 > Manuel AI is not an automated mechanic, diagnosis system or roadworthiness
 > assessor. All outputs are provisional. All test data is synthetic.
 
-_Status: in development (assessment prototype). See `docs/tasks.md`._
+_Status: in development (assessment prototype). Tasks are tracked in GitHub Issues (see `docs/tasks.md`)._
 
-## Setup
+## Quick start
 
-Requires [uv](https://docs.astral.sh/uv/).
+You need about 10 minutes, an internet connection and a terminal
+(macOS/Linux: Terminal; Windows: PowerShell).
+
+### 1. Install the tools
+
+- **git**: https://git-scm.com/downloads (macOS: running `git --version` offers to install it).
+- **uv** (installs Python and the project's packages for you; no separate Python install needed):
+
+  ```bash
+  # macOS / Linux
+  curl -LsSf https://astral.sh/uv/install.sh | sh
+  # Windows (PowerShell)
+  powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+  ```
+
+  Close and reopen the terminal afterwards, then check with `uv --version`.
+
+### 2. Download the project and install dependencies
 
 ```bash
-uv sync                 # installs Python 3.15 env and dependencies
-uv run pytest           # run the test suite (AI provider is mocked)
+git clone https://github.com/sslsamuel/manuel.git
+cd manuel
+uv sync        # downloads the right Python version and all dependencies into .venv
 ```
 
-## Configuration
-
-Copy `.env.example` to `.env`. Only `GEMINI_API_KEY` is required for real AI
-calls (free Google AI Studio key). Without a key, AI-dependent requests safely
-return `MORE_INFORMATION_NEEDED` (`PROVIDER_NOT_CONFIGURED`); urgent red-flag
-cases still work because they never call the model. Optional:
-`GEMINI_MODEL` overrides the default model. Automated tests never need a key:
-they use a fake provider from `tests/fakes.py`.
-
-## Run the API
+### 3. Check that everything works (no API key needed)
 
 ```bash
-uv run python -m app            # 127.0.0.1 only, access log off (add --reload when developing)
-# open http://127.0.0.1:8000/docs for interactive API docs
+uv run pytest -q
+```
+
+All tests should pass. The tests never call a real AI model; they use a fake
+provider (`tests/fakes.py`), so they are free and work offline.
+
+### 4. Add a Gemini API key (optional, free)
+
+Without a key the app still runs: urgent red-flag cases work as normal (they
+never use AI) and all other cases are safely passed to staff as
+`MORE_INFORMATION_NEEDED` with reason `PROVIDER_NOT_CONFIGURED`.
+
+To enable the AI step:
+
+1. Create a free API key in Google AI Studio: https://aistudio.google.com/apikey
+2. Copy the example settings file and put your key in it:
+
+   ```bash
+   cp .env.example .env        # Windows: copy .env.example .env
+   ```
+
+   Open `.env` in a text editor and set `GEMINI_API_KEY=` to your key.
+   Optionally set `GEMINI_MODEL` to use a different Gemini model.
+
+`.env` is listed in `.gitignore`, so the key is never committed. Never paste
+the key into code, issues or screenshots.
+
+### 5. Start the app
+
+```bash
+uv run python -m app
+```
+
+Run this from the `manuel` folder (that is where the app looks for `.env`).
+Leave this terminal open; the app runs until you press **Ctrl+C**. It only
+listens on your own computer (127.0.0.1) and prints one metadata-only log line
+per request (no descriptions or personal data). Use `--port 8001` if port 8000
+is busy.
+
+### 6. Try it in the browser
+
+1. **Customer page**: open http://127.0.0.1:8000 and describe a problem, e.g.
+   *Make* `Kia`, *Model* `Ceed`, *Description* `The air conditioning only blows warm air.`
+   Press **Send**. The customer only sees a reference number and a safety notice.
+2. **Staff page**: open http://127.0.0.1:8000/staff. The case appears in the
+   queue (urgent first). Open it to see the provisional route, resource,
+   standard slot, missing-information questions, the customer's original
+   description and the redacted text that was sent to the AI.
+3. **Decide**: approve, edit (route, resource, slot or vehicle systems) or
+   reject with a reason. Only decision metadata is saved, to `data/reviews.jsonl`.
+
+Try an urgent case too, e.g. `The brakes have stopped working`: it goes straight
+to `URGENT_MANUAL_REVIEW` without calling the AI.
+
+Use made-up (synthetic) details only. Pending cases are kept in memory and are
+**lost when the app stops**, so submit and review in the same session.
+
+### Troubleshooting
+
+| What you see | Likely cause | What to do |
+|---|---|---|
+| `uv: command not found` | Terminal opened before uv was installed | Close and reopen the terminal |
+| `address already in use` | Something else is using port 8000 | `uv run python -m app --port 8001` |
+| Every AI case shows `PROVIDER_NOT_CONFIGURED` | No key found | Check `.env` is in the `manuel` folder, contains `GEMINI_API_KEY=...`, and that you started the app from that folder; restart the app |
+| Every AI case shows `PROVIDER_ERROR` | The app cannot reach Gemini (no internet, invalid key, or a network/VPN that blocks AI services) | Check the key in AI Studio; try another network or turn off the VPN; restart the app after changing network |
+| A request takes about 40 seconds, then `PROVIDER_ERROR` | Gemini did not answer within the 20-second limit (twice) | As above; the limit is deliberate so requests never hang |
+| "Too many requests" on the customer page | Built-in rate limit (10 submissions per minute) | Wait a minute |
+| The staff queue is empty after a restart | Pending cases are held in memory only | Submit the case again |
+
+## API (for developers)
+
+Interactive API docs: http://127.0.0.1:8000/docs while the app is running.
+
+| Method and path | Purpose |
+|---|---|
+| `POST /intake` | Customer submission; returns 201 with a reference only |
+| `GET /staff/queue` | Pending cases (no description text) |
+| `GET /staff/cases/{reference}` | Preparation sheet, original description, text sent to the AI |
+| `POST /staff/cases/{reference}/review` | Approve / edit / reject; returns the stored decision record |
+| `GET /options` | Allowed resources, slots, systems and rejection reasons |
+
+```bash
 curl -s -X POST http://127.0.0.1:8000/intake -H 'Content-Type: application/json' \
   -d '{"make":"Ford","model":"Focus","description":"The air conditioning is not blowing cold air."}'
 ```
+
+Developers can add `--reload` to restart the app automatically on code changes
+(this also clears pending cases).
 
 ## Real-model demonstration
 
