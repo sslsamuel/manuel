@@ -53,7 +53,7 @@ def test_oversized_chunked_body_without_content_length_rejected(client: TestClie
 
 
 def test_normal_request_within_body_limit(client: TestClient) -> None:
-    assert client.post("/intake", json={**VALID, "description": "é" * 1000}).status_code == 200
+    assert client.post("/intake", json={**VALID, "description": "é" * 1000}).status_code == 201
 
 
 # --- Rate limiting (NFR-04) --------------------------------------------------------
@@ -62,7 +62,7 @@ def test_normal_request_within_body_limit(client: TestClient) -> None:
 def test_rate_limit_returns_429_with_retry_after(client: TestClient, caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.INFO)
     for _ in range(INTAKE_REQUESTS_PER_MINUTE):
-        assert client.post("/intake", json=VALID).status_code == 200
+        assert client.post("/intake", json=VALID).status_code == 201
     resp = client.post("/intake", json=VALID)
     assert resp.status_code == 429
     assert int(resp.headers["Retry-After"]) >= 1

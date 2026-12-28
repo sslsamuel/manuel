@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tell us about your vehicle — Manuel AI (demo)</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/customer.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Tell us about your vehicle</h1>
+    <p>Proof-of-concept demo · use made-up details only</p>
+  </header>
+  <main class="narrow">
+    <form id="intake-form" class="panel" novalidate>
+      <div class="row">
+        <div>
+          <label for="make">Make <span aria-hidden="true">*</span></label>
+          <input id="make" name="make" type="text" required maxlength="40" autocomplete="off" aria-describedby="make-error">
+          <p id="make-error" class="field-error" hidden></p>
+        </div>
+        <div>
+          <label for="model">Model <span aria-hidden="true">*</span></label>
+          <input id="model" name="model" type="text" required maxlength="40" autocomplete="off" aria-describedby="model-error">
+          <p id="model-error" class="field-error" hidden></p>
+        </div>
+        <div>
+          <label for="year">Year (optional)</label>
+          <input id="year" name="year" type="number" min="1950" max="2100" inputmode="numeric" aria-describedby="year-error">
+          <p id="year-error" class="field-error" hidden></p>
+        </div>
+        <div>
+          <label for="mileage">Mileage (optional)</label>
+          <input id="mileage" name="mileage" type="number" min="0" max="500000" inputmode="numeric" aria-describedby="mileage-error">
+          <p id="mileage-error" class="field-error" hidden></p>
+        </div>
+      </div>
+
+      <fieldset>
+        <legend>Warning lights (tick any that are on)</legend>
+        <div id="warning-lights" class="checks"></div>
+      </fieldset>
+
+      <label for="description">What's the problem? <span aria-hidden="true">*</span></label>
+      <p id="description-hint" class="hint">Describe it in your own words, e.g. what you hear or feel and when it happens.
+        Please don't include names or contact details.</p>
+      <textarea id="description" name="description" required minlength="10" maxlength="1000"
+                aria-describedby="description-hint description-count description-error"></textarea>
+      <p id="description-count" class="hint">0 / 1000 characters</p>
+      <p id="description-error" class="field-error" hidden></p>
+
+      <div class="notice">
+        <strong>How we use this:</strong> your description is checked by automated rules and an AI service
+        (with contact details removed) to help our staff prepare. A member of staff reviews every request.
+        Nothing is booked automatically.
+      </div>
+
+      <button type="submit" id="submit">Send</button>
+    </form>
+
+    <div id="result" aria-live="polite" tabindex="-1"></div>
+  </main>
+</body>
+</html>

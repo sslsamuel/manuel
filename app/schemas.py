@@ -145,7 +145,7 @@ LIMITATIONS: tuple[str, ...] = (
 
 
 class PreparationSheet(BaseModel):
-    """Output of POST /intake (FR-09)."""
+    """Provisional preparation sheet for staff review (FR-09)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -155,6 +155,8 @@ class PreparationSheet(BaseModel):
     vehicle: VehicleSummary
     extraction: ExtractionResult | None
     provisional_resources: list[str]
+    # Garage-defined standard assessment slot (D-020); not a repair-time prediction.
+    provisional_slot_minutes: int | None
     missing_information_questions: list[str]
     redactions_applied: list[str]
     ai_used: bool

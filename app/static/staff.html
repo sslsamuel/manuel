@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Staff review — Manuel AI (demo)</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/staff.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Intake review</h1>
+    <p>Provisional preparation sheets for staff review. Not a diagnosis. No bookings are made.
+      Proof-of-concept demo: no login, local use only.</p>
+  </header>
+  <main class="staff-layout">
+    <section class="panel" aria-labelledby="queue-heading">
+      <h2 id="queue-heading">Review queue</h2>
+      <button type="button" id="refresh" class="secondary">Refresh</button>
+      <p class="hint">Urgent first, then more-information, then routine; oldest first.
+        Cases are deleted after a decision or after 24 hours.</p>
+      <p id="queue-status" class="hint" aria-live="polite"></p>
+      <ul id="queue" class="queue-list"></ul>
+    </section>
+
+    <section class="panel" aria-labelledby="case-heading">
+      <h2 id="case-heading" tabindex="-1">Select a case</h2>
+      <div id="case" aria-live="polite"></div>
+    </section>
+  </main>
+</body>
+</html>

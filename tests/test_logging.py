@@ -38,13 +38,13 @@ def _assert_nothing_sensitive(caplog: pytest.LogCaptureFixture) -> None:
 def test_intake_log_is_allowlisted_metadata_only(client: TestClient, caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.DEBUG)  # capture everything, from every logger
     resp = client.post("/intake", json={**BASE, "description": DESCRIPTION})
-    assert resp.status_code == 200
+    assert resp.status_code == 201
 
     events = _audit_events(caplog)
     assert len(events) == 1
     event = events[0]
     assert set(event) == INTAKE_FIELDS
-    assert event["request_id"] == resp.json()["request_id"]
+    assert event["request_id"] == resp.json()["reference"]
     assert event["route"] == "ROUTINE_DIAGNOSTIC"
     assert set(event["redaction_types"]) >= {"NAME", "PHONE", "EMAIL", "REGISTRATION", "POSTCODE"}
     assert event["description_chars"] == len(DESCRIPTION)
@@ -77,7 +77,8 @@ def test_provider_error_details_not_logged(client: TestClient, caplog: pytest.Lo
     caplog.set_level(logging.DEBUG)
     mock_provider._response = ProviderError("upstream echoed: Jane Smith 07700 900123")
     resp = client.post("/intake", json={**BASE, "description": DESCRIPTION})
-    assert resp.json()["reason_codes"] == ["PROVIDER_ERROR"]
+    sheet = client.get(f"/staff/cases/{resp.json()['reference']}").json()["sheet"]
+    assert sheet["reason_codes"] == ["PROVIDER_ERROR"]
     _assert_nothing_sensitive(caplog)
 
 

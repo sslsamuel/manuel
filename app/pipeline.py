@@ -19,7 +19,7 @@ from app.extraction import ExtractionInvalid, ExtractionPolicyViolation, parse_e
 from app.llm.base import ExtractionProvider, ProviderError
 from app.llm.prompt import build_prompt
 from app.pii import redact
-from app.resources import CLARIFICATION_RESOURCE, URGENT_RESOURCE, map_resources
+from app.resources import CLARIFICATION_RESOURCE, URGENT_RESOURCE, map_resources, standard_slot_minutes
 from app.safety import screen
 from app.schemas import (
     ExtractionResult,
@@ -48,8 +48,16 @@ class _Outcome:
     ai_used: bool = False
 
 
-def process_intake(request: IntakeRequest, provider: ExtractionProvider | None) -> PreparationSheet:
-    """Run the full pipeline and return a provisional preparation sheet."""
+@dataclass(frozen=True)
+class IntakeOutcome:
+    """Sheet plus what staff need to see alongside it (held in memory only, D-019)."""
+
+    sheet: PreparationSheet
+    text_sent_to_ai: str | None  # redacted description actually sent, or None if the model was not called
+
+
+def run_intake(request: IntakeRequest, provider: ExtractionProvider | None) -> IntakeOutcome:
+    """Run the full pipeline."""
     request_id = str(uuid.uuid4())
     safety = screen(request)
     redaction = redact(request.description)
@@ -59,7 +67,13 @@ def process_intake(request: IntakeRequest, provider: ExtractionProvider | None) 
     else:
         outcome = _extract_and_route(request, redaction.text, provider)
 
-    return _build_sheet(request_id, request, outcome, list(redaction.redacted_types), provider)
+    sheet = _build_sheet(request_id, request, outcome, list(redaction.redacted_types), provider)
+    return IntakeOutcome(sheet=sheet, text_sent_to_ai=redaction.text if outcome.ai_used else None)
+
+
+def process_intake(request: IntakeRequest, provider: ExtractionProvider | None) -> PreparationSheet:
+    """Run the full pipeline and return a provisional preparation sheet."""
+    return run_intake(request, provider).sheet
 
 
 def _extract_and_route(request: IntakeRequest, redacted_text: str, provider: ExtractionProvider | None) -> _Outcome:
@@ -108,12 +122,14 @@ def _build_sheet(
     extraction = outcome.extraction
     model_questions = list(extraction.missing_information_questions) if extraction else []
 
+    slot: int | None = None  # urgent and clarification cases: staff decide after contacting the customer
     if outcome.route is Route.URGENT_MANUAL_REVIEW:
         resources = [URGENT_RESOURCE]
         questions = URGENT_QUESTIONS + model_questions
     elif outcome.route is Route.ROUTINE_DIAGNOSTIC:
         assert extraction is not None
         resources = map_resources(extraction.systems)
+        slot = standard_slot_minutes(extraction.systems)
         questions = model_questions
     else:
         resources = [CLARIFICATION_RESOURCE]
@@ -132,6 +148,7 @@ def _build_sheet(
         ),
         extraction=extraction,
         provisional_resources=resources,
+        provisional_slot_minutes=slot,
         missing_information_questions=questions,
         redactions_applied=redactions,
         ai_used=outcome.ai_used,

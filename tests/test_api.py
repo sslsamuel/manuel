@@ -1,4 +1,4 @@
-"""End-to-end API tests with the provider mocked (FR-09, NFR-05)."""
+"""End-to-end API tests with the provider mocked (FR-09, NFR-05, D-018)."""
 
 from __future__ import annotations
 
@@ -9,19 +9,40 @@ from tests.fakes import MockProvider
 BASE = {"make": "Ford", "model": "Focus", "year": 2017, "mileage": 82000}
 
 
-def test_routine_end_to_end(client: TestClient) -> None:
-    resp = client.post("/intake", json={**BASE, "description": "Air conditioning is not cold any more"})
-    assert resp.status_code == 200
+def submit(client: TestClient, description: str, **extra: object) -> str:
+    resp = client.post("/intake", json={**BASE, "description": description, **extra})
+    assert resp.status_code == 201, resp.text
+    return resp.json()["reference"]
+
+
+def staff_sheet(client: TestClient, reference: str) -> dict:
+    resp = client.get(f"/staff/cases/{reference}")
+    assert resp.status_code == 200, resp.text
+    return resp.json()["sheet"]
+
+
+def test_customer_acknowledgement_reveals_no_route_or_ai_output(client: TestClient) -> None:
+    resp = client.post("/intake", json={**BASE, "description": "Brake pedal feels spongy"})
+    assert resp.status_code == 201
     body = resp.json()
-    assert body["route"] == "ROUTINE_DIAGNOSTIC"
-    assert body["human_approval_required"] is True
-    assert body["limitations"]
-    assert body["reason_codes"] == ["SUPPORTED_SYSTEM_IDENTIFIED"]
+    assert set(body) == {"reference", "status", "message", "safety_notice"}
+    for hidden in ("URGENT", "ROUTINE", "MORE_INFORMATION", "SAFETY_", "technician", "extraction"):
+        assert hidden not in resp.text
+
+
+def test_routine_end_to_end(client: TestClient) -> None:
+    sheet = staff_sheet(client, submit(client, "Air conditioning is not cold any more"))
+    assert sheet["route"] == "ROUTINE_DIAGNOSTIC"
+    assert sheet["human_approval_required"] is True
+    assert sheet["limitations"]
+    assert sheet["reason_codes"] == ["SUPPORTED_SYSTEM_IDENTIFIED"]
+    assert sheet["provisional_slot_minutes"] == 60
 
 
 def test_urgent_end_to_end_bypasses_model(client: TestClient, mock_provider: MockProvider) -> None:
-    resp = client.post("/intake", json={**BASE, "description": "Brake pedal feels spongy"})
-    assert resp.json()["route"] == "URGENT_MANUAL_REVIEW"
+    sheet = staff_sheet(client, submit(client, "Brake pedal feels spongy"))
+    assert sheet["route"] == "URGENT_MANUAL_REVIEW"
+    assert sheet["provisional_slot_minutes"] is None
     assert mock_provider.calls == []
 
 
@@ -39,7 +60,7 @@ def test_oversized_description_rejected_without_echo(client: TestClient) -> None
     assert "AAAA" not in resp.text
 
 
-def test_every_valid_response_requires_human_approval(client: TestClient) -> None:
+def test_every_valid_sheet_requires_human_approval(client: TestClient) -> None:
     descriptions = ["Air conditioning not cold", "Brake pedal feels spongy", "It makes a funny noise sometimes"]
     for d in descriptions:
-        assert client.post("/intake", json={**BASE, "description": d + " lately."}).json()["human_approval_required"] is True
+        assert staff_sheet(client, submit(client, d + " lately."))["human_approval_required"] is True
