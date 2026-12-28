@@ -16,7 +16,7 @@ evaluation. Priority uses MoSCoW. "Verified by" is filled in as tests are writte
 | FR-07 | Apply a deterministic completeness gate: no supported system, ambiguity, contradiction or unsupported content leads to `MORE_INFORMATION_NEEDED`. | M | `tests/test_pipeline.py` |
 | FR-08 | Map supported systems to provisional workshop resources using deterministic code only. | M | `tests/test_pipeline.py` |
 | FR-09 | Return a preparation sheet with extracted information, route, provisional resource, reason codes, missing questions, limitations and `human_approval_required: true`. | M | `tests/test_api.py` |
-| FR-10 | Provide a minimal staff interface to approve, edit or reject a sheet and record non-identifying review metadata. No booking is created. | S | |
+| FR-10 | Provide a minimal staff interface to approve, edit or reject a sheet and record non-identifying review metadata. No booking is created. | S | `tests/test_review.py` (valid/invalid decisions, metadata-only records, one decision per case, CSP values); `docs/evidence/staff-review-flow-2026-12-28.md`; D-018–D-020 |
 | FR-11 | Preserve the Assessment 001 keyword prototype as a runnable V0 baseline. | M | `tests/test_v0_baseline.py` |
 | FR-12 | Provide a reproducible evaluation over a synthetic case set comparing V0 and V1 on shared applicable cases. | M | |
 
@@ -33,5 +33,5 @@ evaluation. Priority uses MoSCoW. "Verified by" is filled in as tests are writte
 | NFR-07 | Replaceability: switching provider requires a new adapter only, not changes to routing logic. | S | |
 | NFR-08 | Transparency: every sheet states its limitations and the reason codes that produced the route. | M | |
 | NFR-09 | Cost: PoC runs at £0 (free-tier model, bounded number of real calls). | S | |
-| NFR-10 | Accessibility: review page uses semantic HTML, labelled controls and is keyboard-operable. | S | |
+| NFR-10 | Accessibility: review page uses semantic HTML, labelled controls and is keyboard-operable. | S | `tests/test_review.py::test_customer_form_fields_are_labelled`, no inline scripts/styles; manual keyboard check (pending) |
 | NFR-11 | Reproducibility: documented setup (`uv sync`), tests runnable with one command. | M | |
