@@ -47,6 +47,19 @@ uv run pytest -q
 All tests should pass. The tests never call a real AI model; they use a fake
 provider (`tests/fakes.py`), so they are free and work offline.
 
+**Windows:** if some tests fail with `PermissionError: [WinError 5] Access is denied`
+under `AppData\Local\Temp\pytest-of-<you>`, Windows is blocking pytest's default
+temporary folder. Tell pytest to use a folder inside the project instead, and
+delete it afterwards:
+
+```powershell
+uv run pytest -q --basetemp .pytest-tmp-check
+Remove-Item -Recurse -Force .pytest-tmp-check
+```
+
+pytest empties the `--basetemp` folder at the start of each run, so only use a
+new, unused folder name.
+
 ### 4. Add a Gemini API key (optional, free)
 
 Without a key the app still runs: urgent red-flag cases work as normal (they
