@@ -56,9 +56,9 @@ MUTATIONS: list[tuple[str, str, str, str]] = [
     (
         "Audit log never records the description (NFR-01)",
         "app/main.py",
-        "    return IntakeAcknowledgement(reference=outcome.sheet.request_id)",
+        "    return IntakeAcknowledgement(reference=outcome.sheet.request_id, follow_up_questions=outcome.follow_up_questions)",
         "    import logging; logging.getLogger('manuel.audit').info(request.description)\n"
-        "    return IntakeAcknowledgement(reference=outcome.sheet.request_id)",
+        "    return IntakeAcknowledgement(reference=outcome.sheet.request_id, follow_up_questions=outcome.follow_up_questions)",
     ),
     (
         "Attacker-controlled field names not logged (NFR-01)",
@@ -143,6 +143,24 @@ MUTATIONS: list[tuple[str, str, str, str]] = [
         "app/main.py",
         'return path if path in known else "<other_path>"',
         "return path",
+    ),
+    (
+        "Safety screen runs on follow-up answers (D-023)",
+        "app/pipeline.py",
+        'answer_safety = screen_text("\\n".join(a for a in answers if a))',
+        'answer_safety = screen_text("")',
+    ),
+    (
+        "Questions asking for personal details never shown to the customer (D-023)",
+        "app/pipeline.py",
+        "if not _PERSONAL_DETAIL_REQUEST.search(q)]",
+        "if True]",
+    ),
+    (
+        "Only one round of follow-up answers per case (D-023)",
+        "app/review.py",
+        "if not case.follow_up_questions or case.follow_up_used:",
+        "if not case.follow_up_questions:",
     ),
 ]
 

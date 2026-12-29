@@ -1,0 +1,26 @@
+CAUGHT   Safety screen runs before AI (FR-03): 1 failed, 2 passed in 0.33s
+CAUGHT   PII redaction before provider call (FR-04): 1 failed, 70 passed in 0.61s
+CAUGHT   Model output rejects unexpected fields (FR-06): 1 failed, 18 passed in 0.42s
+CAUGHT   Validation errors never echo input (NFR-05): 1 failed, 3 passed in 0.33s
+CAUGHT   Disallowed model statements rejected (FR-06): 1 failed, 25 passed in 0.41s
+CAUGHT   Audit log never records the description (NFR-01): 1 failed, 50 passed in 0.48s
+CAUGHT   Attacker-controlled field names not logged (NFR-01): 1 failed, 72 passed in 0.62s
+CAUGHT   Request body size limit (NFR-04): 1 failed, 264 passed in 0.87s
+CAUGHT   Per-client rate limit (NFR-04): 1 failed, 66 passed in 0.60s
+CAUGHT   Unexpected errors return a generic message (NFR-05): 1 failed, 272 passed in 0.95s
+CAUGHT   Provider errors never carry SDK messages/secrets (NFR-03): 1 failed, 273 passed in 0.96s
+CAUGHT   Unicode normalisation before safety screen (D-017): 1 failed, 122 passed in 0.63s
+CAUGHT   Model safety flag escalates (D-008): 1 failed, 46 passed in 0.47s
+CAUGHT   Case text deleted once a decision is recorded (D-019): 1 failed, 147 passed in 0.65s
+CAUGHT   Only one decision per case (D-019): 1 failed, 54 passed in 0.52s
+CAUGHT   Pending cases expire after 24 hours (D-019): 1 failed, 145 passed in 0.63s
+CAUGHT   Rejection requires a reason (FR-10): 1 failed, 160 passed in 0.64s
+CAUGHT   CSP forbids inline scripts (D-019): 1 failed, 181 passed in 0.85s
+CAUGHT   Everyday 'not working' wordings escalate (D-021): 1 failed, 44 passed in 0.46s
+CAUGHT   Attacker-chosen URL paths not logged (D-019): 1 failed, 174 passed in 0.81s
+CAUGHT   Safety screen runs on follow-up answers (D-023): 1 failed, 44 passed in 0.47s
+CAUGHT   Questions asking for personal details never shown to the customer (D-023): 1 failed, 37 passed in 0.42s
+CAUGHT   Only one round of follow-up answers per case (D-023): 1 failed, 53 passed in 0.51s
+
+23/23 mutations caught by the test suite
+Clean suite after restore: 295 passed in 1.11s

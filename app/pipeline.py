@@ -12,17 +12,20 @@ route or choose a resource (D-008).
 
 from __future__ import annotations
 
+import re
 import uuid
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 
 from app.extraction import ExtractionInvalid, ExtractionPolicyViolation, parse_extraction
 from app.llm.base import ExtractionProvider, ProviderError
 from app.llm.prompt import build_prompt
 from app.pii import redact
 from app.resources import CLARIFICATION_RESOURCE, URGENT_RESOURCE, map_resources, standard_slot_minutes
-from app.safety import screen
+from app.safety import screen, screen_text
 from app.schemas import (
     ExtractionResult,
+    MAX_CUSTOMER_QUESTIONS,
     IntakeRequest,
     PreparationSheet,
     ReasonCode,
@@ -40,6 +43,20 @@ DEFAULT_CLARIFICATION_QUESTIONS = [
 ]
 
 
+# Customer follow-up (D-023): questions are only offered when the description was unclear,
+# never for urgent, routine, unsupported (e.g. injection attempts) or AI-failure cases.
+_FOLLOW_UP_REASONS = frozenset(
+    {ReasonCode.AMBIGUOUS_DESCRIPTION, ReasonCode.CONTRADICTORY_INFORMATION, ReasonCode.NO_SUPPORTED_SYSTEM}
+)
+# Defence in depth for data minimisation: a question that asks for personal or contact
+# details is never shown to the customer (staff still see it on the sheet).
+_PERSONAL_DETAIL_REQUEST = re.compile(
+    r"\b(name|phone|mobile|telephone|e-?mail|address|post\s?code|contact|registration|reg\b|number plate"
+    r"|licen[cs]e plate|card|bank|account|password|date of birth)",
+    re.IGNORECASE,
+)
+
+
 @dataclass(frozen=True)
 class _Outcome:
     route: Route
@@ -53,7 +70,8 @@ class IntakeOutcome:
     """Sheet plus what staff need to see alongside it (held in memory only, D-019)."""
 
     sheet: PreparationSheet
-    text_sent_to_ai: str | None  # redacted description actually sent, or None if the model was not called
+    text_sent_to_ai: str | None  # redacted text actually sent, or None if the model was not called
+    follow_up_questions: list[str] = field(default_factory=list)  # shown to the customer (D-023)
 
 
 def run_intake(request: IntakeRequest, provider: ExtractionProvider | None) -> IntakeOutcome:
@@ -68,7 +86,56 @@ def run_intake(request: IntakeRequest, provider: ExtractionProvider | None) -> I
         outcome = _extract_and_route(request, redaction.text, provider)
 
     sheet = _build_sheet(request_id, request, outcome, list(redaction.redacted_types), provider)
-    return IntakeOutcome(sheet=sheet, text_sent_to_ai=redaction.text if outcome.ai_used else None)
+    return IntakeOutcome(
+        sheet=sheet,
+        text_sent_to_ai=redaction.text if outcome.ai_used else None,
+        follow_up_questions=customer_follow_up_questions(sheet),
+    )
+
+
+def customer_follow_up_questions(sheet: PreparationSheet) -> list[str]:
+    """Questions to show the customer: only for unclear descriptions, at most 3, no personal-detail requests."""
+    if sheet.route is not Route.MORE_INFORMATION_NEEDED or sheet.extraction is None:
+        return []
+    if not set(sheet.reason_codes) <= _FOLLOW_UP_REASONS:
+        return []
+    safe = [q for q in sheet.extraction.missing_information_questions if not _PERSONAL_DETAIL_REQUEST.search(q)]
+    return safe[:MAX_CUSTOMER_QUESTIONS]
+
+
+def format_follow_up(questions: Sequence[str], answers: Sequence[str | None]) -> str:
+    """Question/answer pairs as plain text; unanswered questions are left out."""
+    return "\n".join(f"Q: {q}\nA: {a}" for q, a in zip(questions, answers, strict=True) if a)
+
+
+def run_follow_up(
+    request: IntakeRequest,
+    request_id: str,
+    questions: Sequence[str],
+    answers: Sequence[str | None],
+    provider: ExtractionProvider | None,
+) -> IntakeOutcome:
+    """Re-run the pipeline with the customer's follow-up answers (FR-13, D-023). One round only.
+
+    The answers get the same treatment as the description: the safety rules run on them
+    first (a red flag routes to urgent without calling the model), then redaction, then
+    extraction with the answers in a separate untrusted-data block, then the same gates.
+    Only the answers are screened, not the model-written questions, so a question such
+    as "Do the brakes feel spongy?" cannot trigger a rule by itself.
+    """
+    answer_safety = screen_text("\n".join(a for a in answers if a))
+    description_redaction = redact(request.description)
+    follow_up_redaction = redact(format_follow_up(questions, answers))
+    redacted_types = list(dict.fromkeys([*description_redaction.redacted_types, *follow_up_redaction.redacted_types]))
+
+    if answer_safety.is_red_flag:
+        outcome = _Outcome(Route.URGENT_MANUAL_REVIEW, list(answer_safety.reason_codes))
+    else:
+        outcome = _extract_and_route(request, description_redaction.text, provider, follow_up_redaction.text)
+
+    sheet = _build_sheet(request_id, request, outcome, redacted_types, provider)
+    sent = f"{description_redaction.text}\n\nFollow-up answers:\n{follow_up_redaction.text}"
+    return IntakeOutcome(sheet=sheet, text_sent_to_ai=sent if outcome.ai_used else None)
 
 
 def process_intake(request: IntakeRequest, provider: ExtractionProvider | None) -> PreparationSheet:
@@ -76,11 +143,16 @@ def process_intake(request: IntakeRequest, provider: ExtractionProvider | None) 
     return run_intake(request, provider).sheet
 
 
-def _extract_and_route(request: IntakeRequest, redacted_text: str, provider: ExtractionProvider | None) -> _Outcome:
+def _extract_and_route(
+    request: IntakeRequest,
+    redacted_text: str,
+    provider: ExtractionProvider | None,
+    redacted_follow_up: str | None = None,
+) -> _Outcome:
     if provider is None:
         return _Outcome(Route.MORE_INFORMATION_NEEDED, [ReasonCode.PROVIDER_NOT_CONFIGURED])
     try:
-        raw = provider.extract(build_prompt(request, redacted_text))
+        raw = provider.extract(build_prompt(request, redacted_text, redacted_follow_up))
     except ProviderError:
         return _Outcome(Route.MORE_INFORMATION_NEEDED, [ReasonCode.PROVIDER_ERROR], ai_used=True)
     try:

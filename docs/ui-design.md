@@ -1,6 +1,16 @@
 # UI design — customer intake page and staff review page (FR-10, NFR-10)
 
-_v2, 2026-12-28. v1 (2026-12-24, one combined page) is in the git history of PR #30._
+_v3, 2026-12-29 (customer follow-up questions, D-023). v2: 2026-12-28. v1 (2026-12-24, one combined page) is in the git history of PR #30._
+
+## Changes in v3 (2026-12-29, issue #35)
+
+| # | v2 | v3 | Reason |
+|---|---|---|---|
+| 1 | Customer sees only an acknowledgement | When the description was unclear, the acknowledgement also shows **up to 3 optional questions**, each with its own box (≤300 characters), plus **Send answers** and **Skip** | 001 aim: ask the customer for missing details instead of staff phoning them (D-023) |
+| 2 | — | Hint under the questions: answer in English, no names or contact details. The description hint also asks for English | Safety rules and staff checks work in English only (D-023) |
+| 3 | Staff see "Systems" | Staff see **"AI's suggested primary system"** and **"Other systems"** | 001 showed one main system (G5); prompt v3 lists the most relevant system first |
+| 4 | — | Staff case view: **"Customer's follow-up answers"** (question → answer, "Not answered"), or a note that questions were offered but not answered yet; queue shows **"Answered follow-up"** | Staff must see exactly what the customer was asked and said |
+
 
 ## Changes from v1 (student design review, 2026-12-28)
 
@@ -109,7 +119,8 @@ double-clicks and two staff members acting on the same case.
 | Endpoint | Who | Returns |
 |---|---|---|
 | `GET /` , `GET /staff`, `/static/…` | Browser | The two pages and their CSS/JS |
-| `POST /intake` | Customer | `201` acknowledgement: reference, status, safety notice. Rate-limited |
+| `POST /intake` | Customer | `201` acknowledgement: reference, status, safety notice, `follow_up_questions` (empty unless the description was unclear). Rate-limited |
+| `POST /intake/{reference}/follow-up` | Customer | `{"answers": [...]}`, one entry per question (`null` = not answered). `201` received. `404` unknown/expired, `409` already answered / already reviewed / no questions, `422` invalid. Shares the intake rate limit |
 | `GET /staff/queue` | Staff | Pending cases: reference, time, route, make/model. No text |
 | `GET /staff/cases/{reference}` | Staff | Preparation sheet + original description + text sent to AI |
 | `POST /staff/cases/{reference}/review` | Staff | `201` review record. `404` unknown/expired, `409` already decided, `422` invalid. Rate-limited |
@@ -119,14 +130,14 @@ double-clicks and two staff members acting on the same case.
 
 | Data | Where | Retention |
 |---|---|---|
-| Pending case: sheet + original description + AI-sent text | **Server memory only** | Deleted on decision, after 24 h, or when the queue limit (200) is exceeded (oldest first); lost on restart |
+| Pending case: sheet + original description + AI-sent text + follow-up questions and answers | **Server memory only** | Deleted on decision, after 24 h, or when the queue limit (200) is exceeded (oldest first); lost on restart |
 | Review record (no text, see below) | `data/reviews.jsonl` (gitignored) | Kept for analysis |
 | Audit log (metadata only) | stdout | Per hosting setup |
 
 Review record fields: `review_id`, `request_id`, `ts`, `decision`, `original_route`,
 `final_route`, `route_changed`, `resource_changed`, `slot_changed`,
 `corrected_systems`, `systems_corrected`, `rejection_reason`, `original_reason_codes`,
-`ai_used`, `model_id`. Not stored: description, extracted text, staff identity, notes,
+`ai_used`, `model_id`, `follow_up_answered`. Not stored: description, extracted text, staff identity, notes,
 client address. This is the data a **shadow-mode pilot** would need: override rate,
 direction and reasons, plus corrected systems as labelled examples.
 

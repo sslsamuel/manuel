@@ -102,9 +102,14 @@ class SafetyScreenResult:
         return bool(self.reason_codes)
 
 
+def screen_text(text: str) -> SafetyScreenResult:
+    """Apply the wording rules to any customer text (description or follow-up answers, D-023)."""
+    return SafetyScreenResult(reason_codes=tuple(code for code, pattern in SAFETY_RULES if pattern.search(text)))
+
+
 def screen(request: IntakeRequest) -> SafetyScreenResult:
     """Return every matching red-flag reason code (empty if none matched)."""
-    codes = [code for code, pattern in SAFETY_RULES if pattern.search(request.description)]
+    codes = list(screen_text(request.description).reason_codes)
     if RED_WARNING_LIGHTS.intersection(request.warning_lights):
         codes.append(ReasonCode.SAFETY_RED_WARNING_LIGHT)
     return SafetyScreenResult(reason_codes=tuple(codes))
