@@ -69,6 +69,64 @@ def test_known_limitation_negation_still_escalates() -> None:
     assert screen(make_request("There is no smoke, just a rattle from the back")).is_red_flag
 
 
+# D-021: everyday failure wordings found missing during the student's manual test on
+# 2026-12-29 (the first entry is the exact sentence that was only caught by the model).
+@pytest.mark.parametrize(
+    ("description", "expected"),
+    [
+        ("the power steering doesnt work when i drive", ReasonCode.SAFETY_STEERING_IMPAIRMENT),
+        ("the power steering doesn't work when i drive", ReasonCode.SAFETY_STEERING_IMPAIRMENT),
+        ("The power steering doesn’t work", ReasonCode.SAFETY_STEERING_IMPAIRMENT),  # curly apostrophe
+        ("Power steering stopped working", ReasonCode.SAFETY_STEERING_IMPAIRMENT),
+        ("The power steering is broken", ReasonCode.SAFETY_STEERING_IMPAIRMENT),
+        ("Lost power steering on the motorway", ReasonCode.SAFETY_STEERING_IMPAIRMENT),
+        ("The steering does not work properly", ReasonCode.SAFETY_STEERING_IMPAIRMENT),
+        ("the brakes dont work", ReasonCode.SAFETY_BRAKING_IMPAIRMENT),
+        ("The brakes don't work when I drive", ReasonCode.SAFETY_BRAKING_IMPAIRMENT),
+        ("The brakes are broken", ReasonCode.SAFETY_BRAKING_IMPAIRMENT),
+        ("I lost my brakes going downhill", ReasonCode.SAFETY_BRAKING_IMPAIRMENT),
+        ("The brakes aren’t working", ReasonCode.SAFETY_BRAKING_IMPAIRMENT),
+        ("There is a petrol smell in the cabin", ReasonCode.SAFETY_FUEL_LEAK),
+        ("Petrol is coming out under the car", ReasonCode.SAFETY_FUEL_LEAK),
+        ("The engine is running really hot", ReasonCode.SAFETY_OVERHEATING),
+        ("Temperature warning came on", ReasonCode.SAFETY_OVERHEATING),
+        ("The temperature gauge is in the red", ReasonCode.SAFETY_OVERHEATING),
+        ("Burning smell from the engine", ReasonCode.SAFETY_SMOKE_OR_FIRE),
+        ("It smells like burning plastic", ReasonCode.SAFETY_SMOKE_OR_FIRE),
+    ],
+)
+def test_everyday_failure_wordings_detected(description: str, expected: ReasonCode) -> None:
+    assert expected in screen(make_request(description)).reason_codes
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        "The brakes work fine now, just a squeak when parking",
+        "Steering feels normal; the problem is the radio",
+        "The radio doesn't work",
+        "The heater is broken",
+        "It runs fine when cold",
+    ],
+)
+def test_benign_wordings_with_failure_words_not_flagged(description: str) -> None:
+    assert not screen(make_request(description)).is_red_flag
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        # The rule cannot tell which part "doesn't work": over-escalation is the accepted failure mode.
+        "The brakes squeak and the radio doesn't work",
+        # "Brake light" may be a rear lamp or the red brake warning light on the dashboard: escalate.
+        "The brake light bulb is broken",
+    ],
+)
+def test_known_limitation_accepted_over_escalation(description: str) -> None:
+    """Documented behaviour (D-021): wording rules over-escalate some benign text; staff can downgrade."""
+    assert screen(make_request(description)).is_red_flag
+
+
 def test_known_limitation_unlisted_paraphrase_missed() -> None:
     """Documented behaviour: paraphrases outside the rules are missed by the screen.
 
