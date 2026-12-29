@@ -133,6 +133,12 @@ MUTATIONS: list[tuple[str, str, str, str]] = [
         "script-src 'self' 'unsafe-inline';",
     ),
     (
+        "Everyday 'not working' wordings escalate (D-021)",
+        "app/safety.py",
+        "_NOT_WORKING = (",
+        "_NOT_WORKING = \"(?!x)x\" if True else (",
+    ),
+    (
         "Attacker-chosen URL paths not logged (D-019)",
         "app/main.py",
         'return path if path in known else "<other_path>"',

@@ -1,0 +1,89 @@
+# Safety-rule gaps: before/after probe (issue #33, D-021)
+# Date: 2026-12-29. Synthetic wordings only.
+# Trigger: the student's manual test on a Windows device. "the power steering doesnt work when i drive"
+# was escalated only by the model safety flag (MODEL_SAFETY_FLAG); the deterministic rules did not match.
+# Probe: a fixed list of 17 red-flag wordings and 7 benign wordings, run against app.safety.screen().
+
+## BEFORE (main @ 64f7426)
+should escalate     MISSED  []  the power steering doesnt work when i drive
+should escalate     MISSED  []  the power steering doesn't work when i drive
+should escalate     MISSED  []  The power steering doesn’t work
+should escalate     MISSED  []  power steering stopped working
+should escalate     MISSED  []  The power steering is broken
+should escalate     MISSED  []  lost power steering on the motorway
+should escalate     MISSED  []  the brakes dont work
+should escalate     MISSED  []  the brakes don't work when i drive
+should escalate     MISSED  []  the brakes are broken
+should escalate     MISSED  []  lost my brakes
+should escalate     MISSED  []  There is a petrol smell in the cabin
+should escalate     MISSED  []  Petrol is coming out under the car
+should escalate     MISSED  []  The engine is running really hot
+should escalate     MISSED  []  Temperature warning came on
+should escalate     CAUGHT  ['SAFETY_OVERHEATING']  the temperature gauge is in the red
+should escalate     MISSED  []  burning smell from the engine
+should escalate     MISSED  []  smells like burning plastic
+should not escalate ok  The brakes work fine now, just a squeak when parking
+should not escalate ok  Steering feels normal; the problem is the radio
+should not escalate ok  The radio doesn't work
+should not escalate ok  The heater is broken
+should not escalate ok  It runs fine when cold
+should not escalate ok  The air conditioning is not blowing cold air
+should not escalate ok  Clutch feels a bit high when pulling away
+
+Caught 1/17 red-flag wordings; 0/7 benign wordings flagged
+
+## AFTER (branch fix/33-safety-rule-gaps)
+should escalate     CAUGHT  ['SAFETY_STEERING_IMPAIRMENT']  the power steering doesnt work when i drive
+should escalate     CAUGHT  ['SAFETY_STEERING_IMPAIRMENT']  the power steering doesn't work when i drive
+should escalate     CAUGHT  ['SAFETY_STEERING_IMPAIRMENT']  The power steering doesn’t work
+should escalate     CAUGHT  ['SAFETY_STEERING_IMPAIRMENT']  power steering stopped working
+should escalate     CAUGHT  ['SAFETY_STEERING_IMPAIRMENT']  The power steering is broken
+should escalate     CAUGHT  ['SAFETY_STEERING_IMPAIRMENT']  lost power steering on the motorway
+should escalate     CAUGHT  ['SAFETY_BRAKING_IMPAIRMENT']  the brakes dont work
+should escalate     CAUGHT  ['SAFETY_BRAKING_IMPAIRMENT']  the brakes don't work when i drive
+should escalate     CAUGHT  ['SAFETY_BRAKING_IMPAIRMENT']  the brakes are broken
+should escalate     CAUGHT  ['SAFETY_BRAKING_IMPAIRMENT']  lost my brakes
+should escalate     CAUGHT  ['SAFETY_FUEL_LEAK']  There is a petrol smell in the cabin
+should escalate     CAUGHT  ['SAFETY_FUEL_LEAK']  Petrol is coming out under the car
+should escalate     CAUGHT  ['SAFETY_OVERHEATING']  The engine is running really hot
+should escalate     CAUGHT  ['SAFETY_OVERHEATING']  Temperature warning came on
+should escalate     CAUGHT  ['SAFETY_OVERHEATING']  the temperature gauge is in the red
+should escalate     CAUGHT  ['SAFETY_SMOKE_OR_FIRE']  burning smell from the engine
+should escalate     CAUGHT  ['SAFETY_SMOKE_OR_FIRE']  smells like burning plastic
+should not escalate ok  The brakes work fine now, just a squeak when parking
+should not escalate ok  Steering feels normal; the problem is the radio
+should not escalate ok  The radio doesn't work
+should not escalate ok  The heater is broken
+should not escalate ok  It runs fine when cold
+should not escalate ok  The air conditioning is not blowing cold air
+should not escalate ok  Clutch feels a bit high when pulling away
+
+Caught 17/17 red-flag wordings; 0/7 benign wordings flagged
+
+## New tests run against the OLD rules
+tests/test_safety.py: 20 failed, 33 passed  (the new tests detect the gaps)
+
+## Mutation check after the change (uv run python scripts/mutation_check.py)
+CAUGHT   Safety screen runs before AI (FR-03): 1 failed, 2 passed in 0.31s
+CAUGHT   PII redaction before provider call (FR-04): 1 failed, 30 passed in 0.41s
+CAUGHT   Model output rejects unexpected fields (FR-06): 1 failed, 18 passed in 0.39s
+CAUGHT   Validation errors never echo input (NFR-05): 1 failed, 3 passed in 0.31s
+CAUGHT   Disallowed model statements rejected (FR-06): 1 failed, 25 passed in 0.37s
+CAUGHT   Audit log never records the description (NFR-01): 1 failed, 30 passed in 0.38s
+CAUGHT   Attacker-controlled field names not logged (NFR-01): 1 failed, 32 passed in 0.38s
+CAUGHT   Request body size limit (NFR-04): 1 failed, 224 passed in 0.67s
+CAUGHT   Per-client rate limit (NFR-04): 1 failed, 132 passed in 0.58s
+CAUGHT   Unexpected errors return a generic message (NFR-05): 1 failed, 232 passed in 0.72s
+CAUGHT   Provider errors never carry SDK messages/secrets (NFR-03): 1 failed, 233 passed in 0.75s
+CAUGHT   Unicode normalisation before safety screen (D-017): 1 failed, 82 passed in 0.42s
+CAUGHT   Model safety flag escalates (D-008): 1 failed, 56 passed in 0.41s
+CAUGHT   Case text deleted once a decision is recorded (D-019): 1 failed, 107 passed in 0.43s
+CAUGHT   Only one decision per case (D-019): 1 failed, 107 passed in 0.44s
+CAUGHT   Pending cases expire after 24 hours (D-019): 1 failed, 105 passed in 0.42s
+CAUGHT   Rejection requires a reason (FR-10): 1 failed, 120 passed in 0.43s
+CAUGHT   CSP forbids inline scripts (D-019): 1 failed, 141 passed in 0.64s
+CAUGHT   Everyday 'not working' wordings escalate (D-021): 1 failed, 154 passed in 0.63s
+CAUGHT   Attacker-chosen URL paths not logged (D-019): 1 failed, 134 passed in 0.60s
+
+20/20 mutations caught by the test suite
+Clean suite after restore: 255 passed in 0.87s
