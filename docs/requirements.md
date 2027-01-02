@@ -27,12 +27,12 @@ evaluation. Priority uses MoSCoW. "Verified by" is filled in as tests are writte
 |---|---|---|---|
 | NFR-01 | Data minimisation: no identity/contact fields in the API; raw descriptions are not persisted by default; logs contain only request ID, route, reason codes, model version and timing. | M | `tests/test_logging.py`, `tests/test_schemas.py`; `docs/evidence/audit-log-sample-2026-12-24.txt` |
 | NFR-02 | Untrusted input: user text is passed to the model as delimited data separate from instructions; routing decisions never depend on model free text. | M | `tests/test_pipeline.py`, `tests/test_prompt_injection.py`, `tests/test_text.py`; `docs/evidence/prompt-injection-before-after-2026-12-24.txt` |
-| NFR-03 | Secrets are loaded from environment variables only and never appear in responses, logs or the repository. | M || `tests/test_security_controls.py` (adapter hides SDK errors, 500 without key, repo secret scan), `tests/test_config.py` |
-| NFR-04 | Abuse resistance: request body size limit, simple per-client rate limit, provider timeout and bounded retries. | M || `tests/test_security_controls.py` (413, 429, timeout/retry config); `docs/evidence/abuse-controls-demo-2026-12-24.txt` |
+| NFR-03 | Secrets are loaded from environment variables only and never appear in responses, logs or the repository. | M | `tests/test_security_controls.py` (adapter hides SDK errors, 500 without key, repo secret scan), `tests/test_config.py`, `tests/test_provider_failures.py` (failure type logged, message never) |
+| NFR-04 | Abuse resistance: request body size limit, simple per-client rate limit, provider timeout and bounded retries. | M | `tests/test_security_controls.py` (413, 429, timeout/retry config); `docs/evidence/abuse-controls-demo-2026-12-24.txt` |
 | NFR-05 | Errors returned to clients are sanitised (no stack traces, provider messages or keys). | M | `tests/test_api.py` (422 without echo), `tests/test_security_controls.py` (generic 500, 404) |
 | NFR-06 | Testability: the AI provider is injectable and mocked in automated tests; deterministic core modules make no network calls. | M | `tests/conftest.py` (mock injected) |
 | NFR-07 | Replaceability: switching provider requires a new adapter only, not changes to routing logic. | S | |
 | NFR-08 | Transparency: every sheet states its limitations and the reason codes that produced the route. | M | |
-| NFR-09 | Cost: PoC runs at £0 (free-tier model, bounded number of real calls). | S | |
+| NFR-09 | Cost: PoC runs at £0 (free-tier model, bounded number of real calls). | S | Token counts logged per call (`tests/test_provider_failures.py`, D-022); `docs/evidence/provider-check-2027-01-02.txt`; evaluation totals (pending) |
 | NFR-10 | Accessibility: review page uses semantic HTML, labelled controls and is keyboard-operable. | S | `tests/test_review.py::test_customer_form_fields_are_labelled`, no inline scripts/styles; manual keyboard check (pending) |
 | NFR-11 | Reproducibility: documented setup (`uv sync`), tests runnable with one command. | M | |

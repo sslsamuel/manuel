@@ -23,7 +23,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.audit import configure_logging, log_follow_up, log_intake, log_internal_error, log_rejection, log_review
 from app.config import Settings, load_dotenv
-from app.explanations import REASON_TEXT, ROUTE_TEXT
+from app.explanations import AI_UNAVAILABLE_REASONS, PROVIDER_ERROR_TEXT, REASON_TEXT, ROUTE_TEXT
 from app.llm.base import ExtractionProvider
 from app.llm.prompt import PROMPT_VERSION
 from app.pipeline import run_follow_up, run_intake
@@ -166,6 +166,7 @@ class QueueItem(BaseModel):
     make: str
     model: str
     follow_up_answered: bool = False
+    ai_unavailable: bool = False
 
 
 class CaseView(BaseModel):
@@ -263,6 +264,7 @@ def options() -> dict[str, Any]:
         "decisions": [d.value for d in Decision],
         "rejection_reasons": [r.value for r in RejectionReason],
         "reason_text": {code.value: text for code, text in REASON_TEXT.items()},
+        "provider_error_text": {kind.value: text for kind, text in PROVIDER_ERROR_TEXT.items()},
     }
 
 
@@ -290,6 +292,8 @@ def intake(request: IntakeRequest, provider: ExtractionProvider | None = Depends
         prompt_version=PROMPT_VERSION,
         description_chars=len(request.description),
         follow_up_questions_offered=len(outcome.follow_up_questions),
+        input_tokens=outcome.input_tokens,
+        output_tokens=outcome.output_tokens,
     )
     return IntakeAcknowledgement(reference=outcome.sheet.request_id, follow_up_questions=outcome.follow_up_questions)
 
@@ -333,8 +337,11 @@ def intake_follow_up(
         raise HTTPException(status_code=422, detail="Please answer using the questions shown.") from None
     route_before = case.sheet.route.value
     outcome = run_follow_up(_original_request(case), reference, case.follow_up_questions, body.answers, provider)
+    # If the answers were not sent (e.g. a safety rule matched them), staff must still see what
+    # the first step sent to the AI: the description did leave the system (D-023).
+    text_sent_to_ai = outcome.text_sent_to_ai if outcome.text_sent_to_ai is not None else case.text_sent_to_ai
     try:
-        review_queue.apply_follow_up(reference, outcome.sheet, outcome.text_sent_to_ai, body.answers)
+        review_queue.apply_follow_up(reference, outcome.sheet, text_sent_to_ai, body.answers)
     except (CaseAlreadyReviewed, CaseNotFound):
         raise HTTPException(status_code=409, detail="Your request has already been reviewed by staff.") from None
     log_follow_up(
@@ -344,6 +351,8 @@ def intake_follow_up(
         prompt_version=PROMPT_VERSION,
         questions_offered=len(case.follow_up_questions),
         answers=body.answers,
+        input_tokens=outcome.input_tokens,
+        output_tokens=outcome.output_tokens,
     )
     return FollowUpAcknowledgement(reference=reference)
 
@@ -361,6 +370,7 @@ def staff_queue() -> list[QueueItem]:
             make=c.sheet.vehicle.make,
             model=c.sheet.vehicle.model,
             follow_up_answered=c.follow_up_answers is not None,
+            ai_unavailable=bool(AI_UNAVAILABLE_REASONS & set(c.sheet.reason_codes)),
         )
         for c in review_queue.pending()
     ]

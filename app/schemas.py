@@ -67,6 +67,19 @@ class WarningLight(StrEnum):
     OTHER = "OTHER"
 
 
+class ProviderErrorType(StrEnum):
+    """Why the AI call failed, from a fixed list (D-022). Never the provider's message text."""
+
+    TIMEOUT = "TIMEOUT"
+    CONNECTION = "CONNECTION"
+    RATE_LIMITED = "RATE_LIMITED"
+    AUTH = "AUTH"
+    SERVER_ERROR = "SERVER_ERROR"
+    CLIENT_ERROR = "CLIENT_ERROR"
+    EMPTY_OR_BLOCKED = "EMPTY_OR_BLOCKED"
+    OTHER = "OTHER"
+
+
 class VehicleSystem(StrEnum):
     """Vehicle systems the PoC supports. Anything else is 'unsupported'."""
 
@@ -164,6 +177,7 @@ class PreparationSheet(BaseModel):
     redactions_applied: list[str]
     ai_used: bool
     model_id: str | None
+    provider_error_type: ProviderErrorType | None = None  # set only with PROVIDER_ERROR (D-022)
     limitations: list[str] = Field(default_factory=lambda: list(LIMITATIONS))
     human_approval_required: Literal[True] = True
 

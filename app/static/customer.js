@@ -172,6 +172,7 @@ async function submitForm(event) {
   const form = event.target;
   const button = document.getElementById("submit");
   button.disabled = true;
+  button.textContent = "Sending… this can take up to a minute";
   try {
     const res = await fetch("/intake", {
       method: "POST",
@@ -202,6 +203,7 @@ async function submitForm(event) {
     renderMessage("error", "Could not reach the server.", ["Please try again later or call the garage."]);
   } finally {
     button.disabled = false;
+    button.textContent = "Send";
   }
 }
 

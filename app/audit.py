@@ -38,6 +38,9 @@ INTAKE_FIELDS: frozenset[str] = frozenset(
         "redaction_types",
         "description_chars",
         "follow_up_questions_offered",
+        "provider_error_type",
+        "input_tokens",
+        "output_tokens",
     }
 )
 # Customer follow-up (D-023): counts and routes only, never the questions or answers.
@@ -57,6 +60,9 @@ FOLLOW_UP_FIELDS: frozenset[str] = frozenset(
         "questions_offered",
         "answers_given",
         "answer_chars",
+        "provider_error_type",
+        "input_tokens",
+        "output_tokens",
     }
 )
 REJECTION_FIELDS: frozenset[str] = frozenset({"event", "ts", "path", "status", "errors"})
@@ -106,12 +112,23 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
+def _provider_fields(sheet: PreparationSheet, input_tokens: int | None, output_tokens: int | None) -> dict[str, Any]:
+    """Failure type from a fixed list (never the message) and token counts (G4, D-022)."""
+    return {
+        "provider_error_type": sheet.provider_error_type.value if sheet.provider_error_type else None,
+        "input_tokens": input_tokens,
+        "output_tokens": output_tokens,
+    }
+
+
 def log_intake(
     sheet: PreparationSheet,
     latency_ms: int,
     prompt_version: str,
     description_chars: int,
     follow_up_questions_offered: int = 0,
+    input_tokens: int | None = None,
+    output_tokens: int | None = None,
 ) -> dict[str, Any]:
     return _emit(
         {
@@ -127,6 +144,7 @@ def log_intake(
             "redaction_types": list(sheet.redactions_applied),
             "description_chars": description_chars,
             "follow_up_questions_offered": follow_up_questions_offered,
+            **_provider_fields(sheet, input_tokens, output_tokens),
         },
         INTAKE_FIELDS,
     )
@@ -139,6 +157,8 @@ def log_follow_up(
     prompt_version: str,
     questions_offered: int,
     answers: list[str | None],
+    input_tokens: int | None = None,
+    output_tokens: int | None = None,
 ) -> dict[str, Any]:
     """Log a customer follow-up: how many answers and how long, never their text (D-023)."""
     return _emit(
@@ -157,6 +177,7 @@ def log_follow_up(
             "questions_offered": questions_offered,
             "answers_given": sum(1 for a in answers if a),
             "answer_chars": sum(len(a) for a in answers if a),
+            **_provider_fields(sheet, input_tokens, output_tokens),
         },
         FOLLOW_UP_FIELDS,
     )

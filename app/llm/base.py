@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
+from app.schemas import ProviderErrorType
+
 
 @dataclass(frozen=True)
 class PromptPayload:
@@ -23,13 +25,27 @@ class PromptPayload:
     user_content: str
 
 
+@dataclass(frozen=True)
+class ProviderResponse:
+    """Raw model text plus token counts, when the provider reports them (G4, D-022)."""
+
+    text: str
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+
+
 class ProviderError(Exception):
-    """Any provider failure. Messages are internal only and never shown to clients."""
+    """Any provider failure. Messages are internal only and never shown to clients or logged;
+    only ``error_type`` (a fixed list) is recorded (D-022)."""
+
+    def __init__(self, message: str, error_type: ProviderErrorType = ProviderErrorType.OTHER) -> None:
+        super().__init__(message)
+        self.error_type = error_type
 
 
 class ExtractionProvider(Protocol):
     model_id: str
 
-    def extract(self, payload: PromptPayload) -> str:
-        """Return the raw model text (expected to be JSON). Raise ProviderError on failure."""
+    def extract(self, payload: PromptPayload) -> ProviderResponse:
+        """Return the raw model text (expected to be JSON) and token counts. Raise ProviderError on failure."""
         ...

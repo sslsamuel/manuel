@@ -6,7 +6,7 @@ import json
 from collections.abc import Callable
 from typing import Any
 
-from app.llm.base import PromptPayload, ProviderError
+from app.llm.base import PromptPayload, ProviderError, ProviderResponse
 
 MockResponse = dict[str, Any] | str | Exception
 
@@ -40,19 +40,22 @@ class MockProvider:
         response: MockResponse | None = None,
         responder: Callable[[PromptPayload], MockResponse] | None = None,
         model_id: str = "mock-extractor-v1",
+        input_tokens: int | None = None,
+        output_tokens: int | None = None,
     ) -> None:
         self._response = default_extraction() if response is None else response
         self._responder = responder
         self.model_id = model_id
+        self.input_tokens = input_tokens
+        self.output_tokens = output_tokens
         self.calls: list[PromptPayload] = []
 
-    def extract(self, payload: PromptPayload) -> str:
+    def extract(self, payload: PromptPayload) -> ProviderResponse:
         self.calls.append(payload)
         result = self._responder(payload) if self._responder else self._response
         if isinstance(result, ProviderError):
             raise result  # keep the original message so tests can check it never leaks
         if isinstance(result, Exception):
             raise ProviderError("mock provider failure") from result
-        if isinstance(result, dict):
-            return json.dumps(result)
-        return result
+        text = json.dumps(result) if isinstance(result, dict) else result
+        return ProviderResponse(text=text, input_tokens=self.input_tokens, output_tokens=self.output_tokens)

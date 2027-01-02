@@ -118,7 +118,7 @@ Use made-up (synthetic) details only. Pending cases are kept in memory and are
 | `uv: command not found` | Terminal opened before uv was installed | Close and reopen the terminal |
 | `address already in use` | Something else is using port 8000 | `uv run python -m app --port 8001` |
 | Every AI case shows `PROVIDER_NOT_CONFIGURED` | No key found | Check `.env` is in the `manuel` folder, contains `GEMINI_API_KEY=...`, and that you started the app from that folder; restart the app |
-| Every AI case shows `PROVIDER_ERROR` | The app cannot reach Gemini (no internet, invalid key, or a network/VPN that blocks AI services) | Check the key in AI Studio; try another network or turn off the VPN; restart the app after changing network |
+| Every AI case shows `PROVIDER_ERROR` | The app cannot reach Gemini (no internet, invalid key, or a network/VPN that blocks AI services). The staff page banner says which (e.g. "did not answer in time", "could not be reached", "rejected the app's key") | Run `uv run python scripts/check_provider.py` (one call) to see the failure type; check the key in AI Studio; try another network or turn off the VPN; restart the app after changing network |
 | A request takes about 40 seconds, then `PROVIDER_ERROR` | Gemini did not answer within the 20-second limit (twice) | As above; the limit is deliberate so requests never hang |
 | "Too many requests" on the customer page | Built-in rate limit (10 submissions per minute) | Wait a minute |
 | The staff queue is empty after a restart | Pending cases are held in memory only | Submit the case again |
