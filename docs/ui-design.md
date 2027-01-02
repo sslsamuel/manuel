@@ -152,9 +152,13 @@ direction and reasons, plus corrected systems as labelled examples.
 
 ## Security notes
 
-- **No staff login in the PoC** (authentication out of scope). The server listens on
-  127.0.0.1 only. Because the queue holds original descriptions, **staff authentication is
-  the first requirement before any real use** (residual risk, D-019).
+- **Staff sign-in (D-026):** every `/staff` route needs HTTP Basic sign-in (username `staff`,
+  one shared password from `.env`, at least 16 characters, not a placeholder). Without a usable
+  password the staff routes answer `503` (fail closed) while the customer page keeps working.
+  10 failed attempts per client in 5 minutes lock sign-in for that client; failures are logged
+  without credentials or addresses. There is no login page, no user accounts and no per-user
+  audit trail: **per-user accounts over HTTPS remain the first requirement before real use**.
+  The server listens on 127.0.0.1 only.
 - **Untrusted text is displayed safely** (OWASP LLM05): customer text and model output are
   inserted with `textContent`, never `innerHTML`.
 - **Headers on every response:** `Content-Security-Policy: default-src 'self'; script-src
