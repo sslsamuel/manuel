@@ -21,25 +21,28 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.audit import configure_logging, log_intake, log_internal_error, log_rejection, log_review
+from app.audit import configure_logging, log_follow_up, log_intake, log_internal_error, log_rejection, log_review
 from app.config import Settings, load_dotenv
 from app.explanations import REASON_TEXT, ROUTE_TEXT
 from app.llm.base import ExtractionProvider
 from app.llm.prompt import PROMPT_VERSION
-from app.pipeline import run_intake
+from app.pipeline import run_follow_up, run_intake
 from app.ratelimit import SlidingWindowRateLimiter, retry_after_header
 from app.resources import RESOURCE_OPTIONS, SLOT_OPTIONS
 from app.review import (
     CaseAlreadyReviewed,
     CaseNotFound,
     Decision,
+    FollowUpAnswerMismatch,
+    FollowUpNotAvailable,
+    PendingCase,
     RejectionReason,
     ReviewQueue,
     ReviewRecord,
     ReviewRecorder,
     ReviewRequest,
 )
-from app.schemas import IntakeRequest, PreparationSheet, Route, VehicleSystem, WarningLight
+from app.schemas import FollowUpRequest, IntakeRequest, PreparationSheet, Route, VehicleSystem, WarningLight
 
 # NFR-04 abuse limits. A valid intake is well under 8 KiB (description <= 1000
 # characters); anything larger is rejected with 413 before it is parsed.
@@ -126,12 +129,29 @@ SAFETY_NOTICE = "If you think your vehicle may be unsafe, don't drive it. Call t
 
 
 class IntakeAcknowledgement(BaseModel):
-    """All a customer receives: no route, reason codes, resource or AI output (D-018)."""
+    """All a customer receives: no route, reason codes, resource or AI output (D-018).
+
+    The only AI-generated text a customer can see is follow-up questions, offered when
+    the description was unclear (D-023); the list is empty otherwise.
+    """
 
     reference: str
     status: Literal["RECEIVED"] = "RECEIVED"
     message: str = "Thanks, we've received your request. A member of staff will review it."
     safety_notice: str = SAFETY_NOTICE
+    follow_up_questions: list[str] = []
+
+
+class FollowUpAcknowledgement(BaseModel):
+    reference: str
+    status: Literal["ANSWERS_RECEIVED"] = "ANSWERS_RECEIVED"
+    message: str = "Thanks, your answers have been added. A member of staff will review your request."
+    safety_notice: str = SAFETY_NOTICE
+
+
+class FollowUpItem(BaseModel):
+    question: str
+    answer: str | None
 
 
 class QueueItem(BaseModel):
@@ -140,6 +160,7 @@ class QueueItem(BaseModel):
     route: Route
     make: str
     model: str
+    follow_up_answered: bool = False
 
 
 class CaseView(BaseModel):
@@ -148,6 +169,8 @@ class CaseView(BaseModel):
     sheet: PreparationSheet
     customer_description: str
     text_sent_to_ai: str | None
+    follow_up_offered: bool = False
+    follow_up: list[FollowUpItem] | None = None  # None: the customer has not answered follow-up questions
 
 
 # --- Security headers and error handling -----------------------------------------------
@@ -204,6 +227,8 @@ def _loggable_path(path: str) -> str:
     """Paths can contain attacker-chosen text; log only known route shapes."""
     if path.startswith("/staff/cases/"):
         return "/staff/cases/{reference}" + ("/review" if path.endswith("/review") else "")
+    if path.startswith("/intake/") and path.endswith("/follow-up"):
+        return "/intake/{reference}/follow-up"
     known = {"/", "/staff", "/intake", "/options", "/staff/queue", "/docs", "/openapi.json"}
     return path if path in known else "<other_path>"
 
@@ -248,14 +273,74 @@ def options() -> dict[str, Any]:
 def intake(request: IntakeRequest, provider: ExtractionProvider | None = Depends(get_provider)) -> IntakeAcknowledgement:
     started = time.perf_counter()
     outcome = run_intake(request, provider)
-    review_queue.add(outcome.sheet, customer_description=request.description, text_sent_to_ai=outcome.text_sent_to_ai)
+    review_queue.add(
+        outcome.sheet,
+        customer_description=request.description,
+        text_sent_to_ai=outcome.text_sent_to_ai,
+        follow_up_questions=outcome.follow_up_questions,
+    )
     log_intake(
         outcome.sheet,
         latency_ms=round((time.perf_counter() - started) * 1000),
         prompt_version=PROMPT_VERSION,
         description_chars=len(request.description),
+        follow_up_questions_offered=len(outcome.follow_up_questions),
     )
-    return IntakeAcknowledgement(reference=outcome.sheet.request_id)
+    return IntakeAcknowledgement(reference=outcome.sheet.request_id, follow_up_questions=outcome.follow_up_questions)
+
+
+def _original_request(case: PendingCase) -> IntakeRequest:
+    v = case.sheet.vehicle
+    return IntakeRequest(
+        make=v.make,
+        model=v.model,
+        year=v.year,
+        mileage=v.mileage,
+        warning_lights=v.warning_lights,
+        description=case.customer_description,
+    )
+
+
+@app.post(
+    "/intake/{reference}/follow-up",
+    status_code=201,
+    response_model=FollowUpAcknowledgement,
+    dependencies=[Depends(enforce_intake_rate_limit)],
+)
+def intake_follow_up(
+    reference: str, body: FollowUpRequest, provider: ExtractionProvider | None = Depends(get_provider)
+) -> FollowUpAcknowledgement:
+    """Customer answers to follow-up questions (FR-13, D-023). One round per case.
+
+    The reference is a random UUID known only to the customer who submitted the request
+    (a capability, not authentication; see D-023 for the residual risk).
+    """
+    started = time.perf_counter()
+    try:
+        case = review_queue.claim_follow_up(reference, answer_count=len(body.answers))
+    except CaseAlreadyReviewed:
+        raise HTTPException(status_code=409, detail="Your request has already been reviewed by staff.") from None
+    except CaseNotFound:
+        raise HTTPException(status_code=404, detail="Request not found or expired.") from None
+    except FollowUpNotAvailable:
+        raise HTTPException(status_code=409, detail="Follow-up answers are not available for this request.") from None
+    except FollowUpAnswerMismatch:
+        raise HTTPException(status_code=422, detail="Please answer using the questions shown.") from None
+    route_before = case.sheet.route.value
+    outcome = run_follow_up(_original_request(case), reference, case.follow_up_questions, body.answers, provider)
+    try:
+        review_queue.apply_follow_up(reference, outcome.sheet, outcome.text_sent_to_ai, body.answers)
+    except (CaseAlreadyReviewed, CaseNotFound):
+        raise HTTPException(status_code=409, detail="Your request has already been reviewed by staff.") from None
+    log_follow_up(
+        outcome.sheet,
+        route_before=route_before,
+        latency_ms=round((time.perf_counter() - started) * 1000),
+        prompt_version=PROMPT_VERSION,
+        questions_offered=len(case.follow_up_questions),
+        answers=body.answers,
+    )
+    return FollowUpAcknowledgement(reference=reference)
 
 
 # --- Staff review ----------------------------------------------------------------------------
@@ -270,6 +355,7 @@ def staff_queue() -> list[QueueItem]:
             route=c.sheet.route,
             make=c.sheet.vehicle.make,
             model=c.sheet.vehicle.model,
+            follow_up_answered=c.follow_up_answers is not None,
         )
         for c in review_queue.pending()
     ]
@@ -289,6 +375,10 @@ def staff_case(reference: str) -> CaseView:
         sheet=case.sheet,
         customer_description=case.customer_description,
         text_sent_to_ai=case.text_sent_to_ai,
+        follow_up_offered=bool(case.follow_up_questions),
+        follow_up=None
+        if case.follow_up_answers is None
+        else [FollowUpItem(question=q, answer=a) for q, a in zip(case.follow_up_questions, case.follow_up_answers, strict=True)],
     )
 
 

@@ -37,6 +37,26 @@ INTAKE_FIELDS: frozenset[str] = frozenset(
         "latency_ms",
         "redaction_types",
         "description_chars",
+        "follow_up_questions_offered",
+    }
+)
+# Customer follow-up (D-023): counts and routes only, never the questions or answers.
+FOLLOW_UP_FIELDS: frozenset[str] = frozenset(
+    {
+        "event",
+        "ts",
+        "request_id",
+        "route_before",
+        "route",
+        "reason_codes",
+        "ai_used",
+        "model_id",
+        "prompt_version",
+        "latency_ms",
+        "redaction_types",
+        "questions_offered",
+        "answers_given",
+        "answer_chars",
     }
 )
 REJECTION_FIELDS: frozenset[str] = frozenset({"event", "ts", "path", "status", "errors"})
@@ -55,6 +75,7 @@ REVIEW_FIELDS: frozenset[str] = frozenset(
         "slot_changed",
         "systems_corrected",
         "rejection_reason",
+        "follow_up_answered",
     }
 )
 
@@ -85,7 +106,13 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
-def log_intake(sheet: PreparationSheet, latency_ms: int, prompt_version: str, description_chars: int) -> dict[str, Any]:
+def log_intake(
+    sheet: PreparationSheet,
+    latency_ms: int,
+    prompt_version: str,
+    description_chars: int,
+    follow_up_questions_offered: int = 0,
+) -> dict[str, Any]:
     return _emit(
         {
             "event": "intake",
@@ -99,8 +126,39 @@ def log_intake(sheet: PreparationSheet, latency_ms: int, prompt_version: str, de
             "latency_ms": latency_ms,
             "redaction_types": list(sheet.redactions_applied),
             "description_chars": description_chars,
+            "follow_up_questions_offered": follow_up_questions_offered,
         },
         INTAKE_FIELDS,
+    )
+
+
+def log_follow_up(
+    sheet: PreparationSheet,
+    route_before: str,
+    latency_ms: int,
+    prompt_version: str,
+    questions_offered: int,
+    answers: list[str | None],
+) -> dict[str, Any]:
+    """Log a customer follow-up: how many answers and how long, never their text (D-023)."""
+    return _emit(
+        {
+            "event": "follow_up",
+            "ts": _now(),
+            "request_id": sheet.request_id,
+            "route_before": route_before,
+            "route": sheet.route.value,
+            "reason_codes": [code.value for code in sheet.reason_codes],
+            "ai_used": sheet.ai_used,
+            "model_id": sheet.model_id,
+            "prompt_version": prompt_version if sheet.ai_used else None,
+            "latency_ms": latency_ms,
+            "redaction_types": list(sheet.redactions_applied),
+            "questions_offered": questions_offered,
+            "answers_given": sum(1 for a in answers if a),
+            "answer_chars": sum(len(a) for a in answers if a),
+        },
+        FOLLOW_UP_FIELDS,
     )
 
 
@@ -134,6 +192,7 @@ def log_review(record: ReviewRecord) -> dict[str, Any]:
             "slot_changed": record.slot_changed,
             "systems_corrected": record.systems_corrected,
             "rejection_reason": record.rejection_reason.value if record.rejection_reason else None,
+            "follow_up_answered": record.follow_up_answered,
         },
         REVIEW_FIELDS,
     )

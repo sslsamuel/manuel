@@ -11,12 +11,15 @@ from datetime import date
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, field_validator
 
 from app.text import normalise_text
 
 MAX_DESCRIPTION_CHARS = 1000
 MIN_DESCRIPTION_CHARS = 10
+# Customer follow-up (D-023): at most this many questions are shown, one round only.
+MAX_CUSTOMER_QUESTIONS = 3
+MAX_FOLLOW_UP_ANSWER_CHARS = 300
 
 
 class Route(StrEnum):
@@ -163,3 +166,29 @@ class PreparationSheet(BaseModel):
     model_id: str | None
     limitations: list[str] = Field(default_factory=lambda: list(LIMITATIONS))
     human_approval_required: Literal[True] = True
+
+
+class FollowUpRequest(BaseModel):
+    """Customer answers to the follow-up questions (FR-13, D-023).
+
+    One optional answer per question shown, in the same order. Answers are untrusted
+    text: normalised like the description (D-017) before the length check, and at
+    least one must be non-empty.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    answers: list[str | None] = Field(min_length=1, max_length=MAX_CUSTOMER_QUESTIONS)
+
+    @field_validator("answers")
+    @classmethod
+    def _normalise_answers(cls, answers: list[str | None]) -> list[str | None]:
+        cleaned: list[str | None] = []
+        for answer in answers:
+            text = normalise_text(answer).strip() if answer is not None else ""
+            if len(text) > MAX_FOLLOW_UP_ANSWER_CHARS:
+                raise ValueError(f"each answer must be at most {MAX_FOLLOW_UP_ANSWER_CHARS} characters")
+            cleaned.append(text or None)
+        if not any(cleaned):
+            raise ValueError("at least one answer is required")
+        return cleaned

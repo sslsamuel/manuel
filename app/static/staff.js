@@ -46,7 +46,8 @@ async function loadQueue() {
     ul.replaceChildren(...items.map((item) => {
       const time = new Date(item.received_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
       const button = el("button", { type: "button", "aria-current": item.reference === currentRef ? "true" : "false" }, [
-        routeBadge(item.route), " ", `${item.make} ${item.model}`, el("span", { class: "meta", text: `Received ${time}` }),
+        routeBadge(item.route), " ", `${item.make} ${item.model}`,
+        el("span", { class: "meta", text: `Received ${time}${item.follow_up_answered ? " · Answered follow-up" : ""}` }),
       ]);
       button.addEventListener("click", () => openCase(item.reference));
       return el("li", {}, [button]);
@@ -88,7 +89,8 @@ async function openCase(reference) {
       el("h3", { text: "What the customer reported" }),
       el("p", { class: "ai-label", text: "ⓘ AI-extracted — check with the customer" }),
       facts([
-        ["Systems", x.systems.length ? x.systems.map(humanise).join(", ") : "None identified"],
+        ["AI's suggested primary system", x.systems.length ? humanise(x.systems[0]) : "None identified"],
+        ["Other systems", x.systems.length > 1 ? x.systems.slice(1).map(humanise).join(", ") : "None"],
         ["Symptoms", x.symptoms.length ? x.symptoms.join("; ") : "None listed"],
         ["Warning indicators", x.warning_indicators.length ? x.warning_indicators.join("; ") : "None mentioned"],
         ["Summary", x.staff_summary],
@@ -112,6 +114,16 @@ async function openCase(reference) {
       : null,
   ]);
 
+  const followUp = [];
+  if (view.follow_up) {
+    followUp.push(el("h3", { text: "Customer's follow-up answers" }), el("dl", { class: "facts" },
+      view.follow_up.flatMap((item) => [el("dt", { text: item.question }),
+        el("dd", { text: item.answer === null ? "Not answered" : item.answer })])));
+  } else if (view.follow_up_offered) {
+    followUp.push(el("h3", { text: "Customer's follow-up answers" }),
+      el("p", { class: "hint", text: "Questions were offered to the customer; no answers received yet (they may have skipped). Refresh to check." }));
+  }
+
   container.replaceChildren(
     routeBadge(sheet.route, "route-banner"),
     el("h3", { text: "Why this route" }),
@@ -120,6 +132,7 @@ async function openCase(reference) {
     facts(vehicleFacts),
     el("h3", { text: "Customer's description" }),
     el("blockquote", { text: view.customer_description }),
+    ...followUp,
     sentToAi,
     ...aiSection,
     el("h3", { text: "Provisional preparation" }),

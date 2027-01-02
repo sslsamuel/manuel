@@ -15,7 +15,7 @@ import time
 import uuid
 from collections import OrderedDict
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from enum import StrEnum
 from pathlib import Path
@@ -92,9 +92,10 @@ class ReviewRecord(BaseModel):
     original_reason_codes: list[ReasonCode]
     ai_used: bool
     model_id: str | None
+    follow_up_answered: bool = False  # the customer answered follow-up questions before the decision (D-023)
 
 
-def build_record(sheet: PreparationSheet, review: ReviewRequest) -> ReviewRecord:
+def build_record(sheet: PreparationSheet, review: ReviewRequest, follow_up_answered: bool = False) -> ReviewRecord:
     final_route = review.final_route or sheet.route
     return ReviewRecord(
         review_id=str(uuid.uuid4()),
@@ -112,6 +113,7 @@ def build_record(sheet: PreparationSheet, review: ReviewRequest) -> ReviewRecord
         original_reason_codes=sheet.reason_codes,
         ai_used=sheet.ai_used,
         model_id=sheet.model_id,
+        follow_up_answered=follow_up_answered,
     )
 
 
@@ -125,6 +127,11 @@ class PendingCase:
     text_sent_to_ai: str | None
     received_at: float  # monotonic clock, for expiry
     received_at_utc: str
+    # Customer follow-up (D-023): questions shown to the customer, whether the single round
+    # has been used, and the answers (free text: held in memory only, like the description).
+    follow_up_questions: tuple[str, ...] = ()
+    follow_up_used: bool = False
+    follow_up_answers: tuple[str | None, ...] | None = None
 
 
 class CaseNotFound(Exception):
@@ -133,6 +140,14 @@ class CaseNotFound(Exception):
 
 class CaseAlreadyReviewed(Exception):
     """A decision has already been recorded for this reference."""
+
+
+class FollowUpNotAvailable(Exception):
+    """No follow-up questions were offered for this case, or the single round was already used."""
+
+
+class FollowUpAnswerMismatch(Exception):
+    """The number of answers does not match the number of questions shown."""
 
 
 class ReviewQueue:
@@ -151,7 +166,13 @@ class ReviewQueue:
         self._max_remembered_reviews = max_remembered_reviews
         self._lock = threading.Lock()
 
-    def add(self, sheet: PreparationSheet, customer_description: str, text_sent_to_ai: str | None) -> None:
+    def add(
+        self,
+        sheet: PreparationSheet,
+        customer_description: str,
+        text_sent_to_ai: str | None,
+        follow_up_questions: list[str] | None = None,
+    ) -> None:
         with self._lock:
             self._expire()
             self._cases[sheet.request_id] = PendingCase(
@@ -160,6 +181,7 @@ class ReviewQueue:
                 text_sent_to_ai=text_sent_to_ai,
                 received_at=self._clock(),
                 received_at_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                follow_up_questions=tuple(follow_up_questions or ()),
             )
             while len(self._cases) > self.max_cases:
                 self._cases.popitem(last=False)  # evict oldest
@@ -181,6 +203,40 @@ class ReviewQueue:
             raise CaseNotFound(reference)
         return case
 
+    def claim_follow_up(self, reference: str, answer_count: int) -> PendingCase:
+        """Reserve the single follow-up round atomically, before the (slow) model call.
+
+        Raises CaseAlreadyReviewed, CaseNotFound, FollowUpNotAvailable or FollowUpAnswerMismatch.
+        """
+        with self._lock:
+            self._expire()
+            if reference in self._reviewed:
+                raise CaseAlreadyReviewed(reference)
+            case = self._cases.get(reference)
+            if case is None:
+                raise CaseNotFound(reference)
+            if not case.follow_up_questions or case.follow_up_used:
+                raise FollowUpNotAvailable(reference)
+            if answer_count != len(case.follow_up_questions):
+                raise FollowUpAnswerMismatch(reference)
+            claimed = replace(case, follow_up_used=True)
+            self._cases[reference] = claimed
+            return claimed
+
+    def apply_follow_up(
+        self, reference: str, sheet: PreparationSheet, text_sent_to_ai: str | None, answers: list[str | None]
+    ) -> None:
+        """Replace the sheet with the re-run result. Fails if staff decided while the model was running."""
+        with self._lock:
+            if reference in self._reviewed:
+                raise CaseAlreadyReviewed(reference)
+            case = self._cases.get(reference)
+            if case is None:
+                raise CaseNotFound(reference)
+            self._cases[reference] = replace(
+                case, sheet=sheet, text_sent_to_ai=text_sent_to_ai, follow_up_answers=tuple(answers)
+            )
+
     def complete(self, reference: str, review: ReviewRequest) -> ReviewRecord:
         """Record a decision and delete the case (its text is gone after this)."""
         with self._lock:
@@ -193,7 +249,7 @@ class ReviewQueue:
             self._reviewed[reference] = None
             while len(self._reviewed) > self._max_remembered_reviews:
                 self._reviewed.popitem(last=False)
-        return build_record(case.sheet, review)
+        return build_record(case.sheet, review, follow_up_answered=case.follow_up_answers is not None)
 
     def clear(self) -> None:
         with self._lock:

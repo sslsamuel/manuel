@@ -25,7 +25,7 @@ def test_customer_acknowledgement_reveals_no_route_or_ai_output(client: TestClie
     resp = client.post("/intake", json={**BASE, "description": "Brake pedal feels spongy"})
     assert resp.status_code == 201
     body = resp.json()
-    assert set(body) == {"reference", "status", "message", "safety_notice"}
+    assert set(body) == {"reference", "status", "message", "safety_notice", "follow_up_questions"}
     for hidden in ("URGENT", "ROUTINE", "MORE_INFORMATION", "SAFETY_", "technician", "extraction"):
         assert hidden not in resp.text
 

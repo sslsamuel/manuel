@@ -72,10 +72,98 @@ function buildPayload(form) {
   return payload;
 }
 
+function messageBox(kind, title, lines = []) {
+  return el("div", { class: kind }, [el("strong", { text: title }), ...lines.map((t) => el("p", { text: t }))]);
+}
+
 function renderMessage(kind, title, lines = []) {
   const result = document.getElementById("result");
-  result.replaceChildren(el("div", { class: kind }, [el("strong", { text: title }), ...lines.map((t) => el("p", { text: t }))]));
+  result.replaceChildren(messageBox(kind, title, lines));
   result.focus();
+}
+
+// Optional follow-up questions (FR-13, D-023): one round, separate boxes, all optional.
+const MAX_ANSWER_CHARS = 300;
+
+function followUpForm(reference, questions) {
+  const form = el("form", { id: "follow-up-form", class: "panel", novalidate: "" });
+  const fieldset = el("fieldset", {}, [
+    el("legend", { text: "A few quick questions to help our staff prepare (optional)" }),
+    el("p", { id: "follow-up-hint", class: "hint",
+      text: "Answer any you can, in English. Leave a box empty if you're not sure. Please don't include names or contact details." }),
+  ]);
+  questions.forEach((question, i) => {
+    const id = `follow-up-${i}`;
+    fieldset.append(
+      el("label", { for: id, text: question }),
+      el("textarea", { id, name: id, maxlength: String(MAX_ANSWER_CHARS), rows: "2", "aria-describedby": "follow-up-hint" }),
+    );
+  });
+  const send = el("button", { type: "submit", id: "follow-up-send", text: "Send answers" });
+  const skip = el("button", { type: "button", class: "secondary", id: "follow-up-skip", text: "Skip" });
+  form.append(fieldset, el("p", { id: "follow-up-error", class: "field-error", hidden: "" }), send, " ", skip);
+  form.addEventListener("submit", (event) => submitFollowUp(event, reference, questions.length));
+  skip.addEventListener("click", () => renderMessage("success", "No problem.",
+    [`Your reference: ${reference}`, "A member of staff will review your request."]));
+  return form;
+}
+
+function renderAcknowledgement(ack) {
+  const result = document.getElementById("result");
+  const box = messageBox("success", ack.message, [`Your reference: ${ack.reference}`, ack.safety_notice]);
+  const questions = Array.isArray(ack.follow_up_questions) ? ack.follow_up_questions : [];
+  result.replaceChildren(box, ...(questions.length ? [followUpForm(ack.reference, questions)] : []));
+  result.focus();
+}
+
+async function submitFollowUp(event, reference, count) {
+  event.preventDefault();
+  const form = event.target;
+  const error = document.getElementById("follow-up-error");
+  error.hidden = true;
+  const answers = [];
+  for (let i = 0; i < count; i += 1) {
+    const value = form.elements[`follow-up-${i}`].value.trim();
+    answers.push(value === "" ? null : value);
+  }
+  if (answers.every((a) => a === null)) {
+    error.textContent = "Please answer at least one question, or choose Skip.";
+    error.hidden = false;
+    return;
+  }
+  const button = document.getElementById("follow-up-send");
+  button.disabled = true;
+  button.textContent = "Sending…";
+  try {
+    const res = await fetch(`/intake/${encodeURIComponent(reference)}/follow-up`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answers }),
+    });
+    if (res.status === 201) {
+      const ack = await res.json();
+      renderMessage("success", ack.message, [`Your reference: ${reference}`, ack.safety_notice]);
+      return;
+    }
+    if (res.status === 409 || res.status === 404) {
+      const body = await res.json().catch(() => ({}));
+      renderMessage("error", body.detail || "Your answers could not be added.",
+        [`Your reference: ${reference}`, "Please call the garage if you have more to tell us."]);
+      return;
+    }
+    error.textContent = res.status === 422
+      ? `Please keep each answer under ${MAX_ANSWER_CHARS} characters.`
+      : res.status === 429
+        ? "Too many requests. Please wait a minute and try again."
+        : "Something went wrong. Please try again later or call the garage.";
+    error.hidden = false;
+  } catch {
+    error.textContent = "Could not reach the server. Please try again later or call the garage.";
+    error.hidden = false;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Send answers";
+  }
 }
 
 async function submitForm(event) {
@@ -94,7 +182,7 @@ async function submitForm(event) {
       const ack = await res.json();
       form.reset();
       updateCount();
-      renderMessage("success", ack.message, [`Your reference: ${ack.reference}`, ack.safety_notice]);
+      renderAcknowledgement(ack);
     } else if (res.status === 422) {
       const body = await res.json();
       let shown = false;

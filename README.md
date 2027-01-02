@@ -129,7 +129,8 @@ Interactive API docs: http://127.0.0.1:8000/docs while the app is running.
 
 | Method and path | Purpose |
 |---|---|
-| `POST /intake` | Customer submission; returns 201 with a reference only |
+| `POST /intake` | Customer submission; returns 201 with a reference (plus up to 3 optional follow-up questions if the description was unclear) |
+| `POST /intake/{reference}/follow-up` | Customer's answers to the follow-up questions (one round) |
 | `GET /staff/queue` | Pending cases (no description text) |
 | `GET /staff/cases/{reference}` | Preparation sheet, original description, text sent to the AI |
 | `POST /staff/cases/{reference}/review` | Approve / edit / reject; returns the stored decision record |
