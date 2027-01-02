@@ -23,7 +23,8 @@ PII_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     # which fails privacy-safe.
     ("REGISTRATION", re.compile(r"\b((?i:[A-Z]{2}\d{2}\s?[A-Z]{3})|[A-Z]\d{1,3}\s?[A-Z]{3})\b")),
     ("POSTCODE", re.compile(r"\b[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}\b")),
-    ("PHONE", re.compile(r"(?<![\w+])(\+44\s?\(?0?\)?|0)(\d[\s-]?){9,10}(?!\d)")),
+    # Separators only between digits, so the space after a number is kept (#37).
+    ("PHONE", re.compile(r"(?<![\w+])(\+44\s?\(?0?\)?|0)\d(?:[\s-]?\d){8,9}(?!\d)")),
     # Names introduced by a cue phrase, e.g. "my name is Jane Smith".
     ("NAME", re.compile(r"(?i:\b(my name is|i am called|this is|ask for)\s+)([A-Z][a-z]+(\s[A-Z][a-z]+)?)")),
 )

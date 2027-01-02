@@ -125,7 +125,7 @@ Use made-up (synthetic) details only. Pending cases are kept in memory and are
 
 ## API (for developers)
 
-Interactive API docs: http://127.0.0.1:8000/docs while the app is running.
+The generated interactive API docs (`/docs`, `/redoc`) are turned off: the app's strict Content Security Policy blocks the scripts they need. The endpoints are listed below; request and response models are in `app/main.py` and `app/schemas.py`.
 
 | Method and path | Purpose |
 |---|---|

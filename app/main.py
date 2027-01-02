@@ -67,6 +67,11 @@ app = FastAPI(
     version="0.2.0",
     description="Human-supervised vehicle intake PoC. All outputs are provisional and require staff approval.",
     max_body_size=MAX_BODY_BYTES,
+    # Generated API docs are off: the strict CSP blocks the CDN and inline scripts they need
+    # (blank pages), the pages do not use them, and they would publish the API schema (#37).
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
 )
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
@@ -229,7 +234,7 @@ def _loggable_path(path: str) -> str:
         return "/staff/cases/{reference}" + ("/review" if path.endswith("/review") else "")
     if path.startswith("/intake/") and path.endswith("/follow-up"):
         return "/intake/{reference}/follow-up"
-    known = {"/", "/staff", "/intake", "/options", "/staff/queue", "/docs", "/openapi.json"}
+    known = {"/", "/staff", "/intake", "/options", "/staff/queue"}
     return path if path in known else "<other_path>"
 
 
