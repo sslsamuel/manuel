@@ -1,0 +1,27 @@
+CAUGHT   Safety screen runs before AI (FR-03): 1 failed, 2 passed in 0.24s
+CAUGHT   PII redaction before provider call (FR-04): 1 failed, 77 passed in 0.47s
+CAUGHT   Model output rejects unexpected fields (FR-06): 1 failed, 25 passed in 0.33s
+CAUGHT   Validation errors never echo input (NFR-05): 1 failed, 3 passed in 0.24s
+CAUGHT   Disallowed model statements rejected (FR-06): 1 failed, 32 passed in 0.32s
+CAUGHT   Audit log never records the description (NFR-01): 1 failed, 57 passed in 0.37s
+CAUGHT   Attacker-controlled field names not logged (NFR-01): 1 failed, 79 passed in 0.48s
+CAUGHT   Request body size limit (NFR-04): 1 failed, 275 passed in 0.69s
+CAUGHT   Per-client rate limit (NFR-04): 1 failed, 73 passed in 0.47s
+CAUGHT   Unexpected errors return a generic message (NFR-05): 1 failed, 283 passed in 0.73s
+CAUGHT   Provider errors never carry SDK messages/secrets (NFR-03): 1 failed, 284 passed in 0.74s
+CAUGHT   Unicode normalisation before safety screen (D-017): 1 failed, 9 passed in 0.29s
+CAUGHT   Model safety flag escalates (D-008): 1 failed, 53 passed in 0.37s
+CAUGHT   Case text deleted once a decision is recorded (D-019): 1 failed, 158 passed in 0.51s
+CAUGHT   Only one decision per case (D-019): 1 failed, 61 passed in 0.39s
+CAUGHT   Pending cases expire after 24 hours (D-019): 1 failed, 156 passed in 0.49s
+CAUGHT   Rejection requires a reason (FR-10): 1 failed, 171 passed in 0.52s
+CAUGHT   CSP forbids inline scripts (D-019): 1 failed, 192 passed in 0.66s
+CAUGHT   Everyday 'not working' wordings escalate (D-021): 1 failed, 51 passed in 0.36s
+CAUGHT   Attacker-chosen URL paths not logged (D-019): 1 failed, 185 passed in 0.63s
+CAUGHT   Safety screen runs on follow-up answers (D-023): 1 failed, 51 passed in 0.36s
+CAUGHT   Questions asking for personal details never shown to the customer (D-023): 1 failed, 44 passed in 0.33s
+CAUGHT   Only one round of follow-up answers per case (D-023): 1 failed, 60 passed in 0.39s
+CAUGHT   Generated API docs pages disabled (#37): 1 failed, 10 passed in 0.29s
+
+24/24 mutations caught by the test suite
+Clean suite after restore: 306 passed in 0.85s

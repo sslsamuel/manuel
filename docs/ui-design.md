@@ -152,6 +152,7 @@ direction and reasons, plus corrected systems as labelled examples.
   'self'; style-src 'self'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`,
   `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`.
 - No cookies or browser storage of descriptions.
+- **Generated API docs off** (`/docs`, `/redoc`, `/openapi.json` return 404): the CSP above blocks the CDN and inline scripts Swagger UI and ReDoc need, the pages don't use them, and turning them off stops the app publishing its API schema (#37).
 
 ## Accessibility (NFR-10)
 

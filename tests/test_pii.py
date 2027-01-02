@@ -65,3 +65,18 @@ def test_known_limitation_lowercase_older_format_plate_missed() -> None:
 def test_known_limitation_uncued_name_missed() -> None:
     """Documented: names without a cue phrase are not detected."""
     assert "Jane" in redact("Jane says the clutch slips").text
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Text me on 07700 900456 if needed", "Text me on [REDACTED_PHONE] if needed"),
+        ("07700900456 thanks", "[REDACTED_PHONE] thanks"),
+        ("Call 01632 960 001 after 5pm", "Call [REDACTED_PHONE] after 5pm"),
+        ("Ring 07700-900-456.", "Ring [REDACTED_PHONE]."),
+    ],
+)
+def test_phone_redaction_keeps_the_following_separator(text: str, expected: str) -> None:
+    """Only separators between digits belong to the number (#37: "[REDACTED_PHONE]if needed")."""
+    assert redact(text).text == expected
+

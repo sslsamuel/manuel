@@ -162,6 +162,12 @@ MUTATIONS: list[tuple[str, str, str, str]] = [
         "if not case.follow_up_questions or case.follow_up_used:",
         "if not case.follow_up_questions:",
     ),
+    (
+        "Generated API docs pages disabled (#37)",
+        "app/main.py",
+        "    docs_url=None,\n    redoc_url=None,\n    openapi_url=None,\n",
+        "",
+    ),
 ]
 
 
