@@ -11,3 +11,4 @@
 | US-07 | garage owner | the system to fail safely when the AI is unavailable or wrong | the intake process never silently breaks | FR-06, NFR-04, NFR-05 |
 | US-08 | project owner (student) | a reproducible comparison against the 001 keyword prototype | I can evidence whether the AI adds value | FR-11, FR-12 |
 | US-09 | customer | to answer a few short questions when my description wasn't clear enough | the garage can prepare without having to phone me | FR-13 |
+| US-10 | workshop manager | cases the system under-rated to be recorded as safety incidents | we can see which wordings the safety checks miss and fix them | FR-14 |

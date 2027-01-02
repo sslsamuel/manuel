@@ -114,7 +114,7 @@ def test_decision_deletes_case_text_and_blocks_second_decision() -> None:
         {"decision": "EDITED", "final_slot_minutes": 90},
         {"decision": "EDITED", "corrected_systems": ["BRAKES", "TYRES_WHEELS"]},
         {"decision": "EDITED", "final_resource": RESOURCE_OPTIONS[0]},
-        {"decision": "REJECTED", "rejection_reason": "MISSED_SAFETY_ISSUE"},
+        {"decision": "REJECTED", "rejection_reason": "SUSPECTED_ABUSE"},
     ],
 )
 def test_valid_decisions(body: dict) -> None:
@@ -195,8 +195,8 @@ def test_edit_with_corrected_systems(client: TestClient) -> None:
 
 def test_reject_with_reason(client: TestClient) -> None:
     ref = submit(client, "The air conditioning is not cold")
-    record = review(client, ref, decision="REJECTED", rejection_reason="WRONG_SYSTEM").json()
-    assert record["decision"] == "REJECTED" and record["rejection_reason"] == "WRONG_SYSTEM"
+    record = review(client, ref, decision="REJECTED", rejection_reason="SERVICE_NOT_OFFERED").json()
+    assert record["decision"] == "REJECTED" and record["rejection_reason"] == "SERVICE_NOT_OFFERED"
 
 
 def test_review_errors(client: TestClient) -> None:

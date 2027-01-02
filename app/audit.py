@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 from app.schemas import PreparationSheet
 
 if TYPE_CHECKING:
-    from app.review import ReviewRecord
+    from app.review import IncidentRecord, ReviewRecord
 
 AUDIT_LOGGER_NAME = "manuel.audit"
 audit_logger = logging.getLogger(AUDIT_LOGGER_NAME)
@@ -81,6 +81,24 @@ REVIEW_FIELDS: frozenset[str] = frozenset(
         "slot_changed",
         "systems_corrected",
         "rejection_reason",
+        "follow_up_answered",
+        "safety_escalation",
+    }
+)
+# Safety incident register (D-024): staff escalated a case to urgent. Metadata only.
+INCIDENT_FIELDS: frozenset[str] = frozenset(
+    {
+        "event",
+        "ts",
+        "incident_type",
+        "request_id",
+        "review_id",
+        "original_route",
+        "original_reason_codes",
+        "ai_used",
+        "model_id",
+        "prompt_version",
+        "corrected_systems",
         "follow_up_answered",
     }
 )
@@ -214,6 +232,28 @@ def log_review(record: ReviewRecord) -> dict[str, Any]:
             "systems_corrected": record.systems_corrected,
             "rejection_reason": record.rejection_reason.value if record.rejection_reason else None,
             "follow_up_answered": record.follow_up_answered,
+            "safety_escalation": record.safety_escalation,
         },
         REVIEW_FIELDS,
+    )
+
+
+def log_incident(incident: IncidentRecord) -> dict[str, Any]:
+    """Log a safety incident (D-024): what the automated checks said, never any text."""
+    return _emit(
+        {
+            "event": "safety_incident",
+            "ts": _now(),
+            "incident_type": incident.incident_type,
+            "request_id": incident.request_id,
+            "review_id": incident.review_id,
+            "original_route": incident.original_route.value,
+            "original_reason_codes": [code.value for code in incident.original_reason_codes],
+            "ai_used": incident.ai_used,
+            "model_id": incident.model_id,
+            "prompt_version": incident.prompt_version,
+            "corrected_systems": [s.value for s in incident.corrected_systems] if incident.corrected_systems else None,
+            "follow_up_answered": incident.follow_up_answered,
+        },
+        INCIDENT_FIELDS,
     )

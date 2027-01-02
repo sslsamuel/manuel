@@ -21,7 +21,15 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.audit import configure_logging, log_follow_up, log_intake, log_internal_error, log_rejection, log_review
+from app.audit import (
+    configure_logging,
+    log_follow_up,
+    log_incident,
+    log_intake,
+    log_internal_error,
+    log_rejection,
+    log_review,
+)
 from app.config import Settings, load_dotenv
 from app.explanations import AI_UNAVAILABLE_REASONS, PROVIDER_ERROR_TEXT, REASON_TEXT, ROUTE_TEXT
 from app.llm.base import ExtractionProvider
@@ -41,6 +49,7 @@ from app.review import (
     ReviewRecord,
     ReviewRecorder,
     ReviewRequest,
+    build_incident,
 )
 from app.schemas import FollowUpRequest, IntakeRequest, PreparationSheet, Route, VehicleSystem, WarningLight
 
@@ -79,6 +88,7 @@ intake_rate_limiter = SlidingWindowRateLimiter(limit=INTAKE_REQUESTS_PER_MINUTE,
 staff_rate_limiter = SlidingWindowRateLimiter(limit=STAFF_WRITES_PER_MINUTE, window_seconds=60.0)
 review_queue = ReviewQueue()
 _recorder = ReviewRecorder(DATA_DIR / "reviews.jsonl")
+_incident_recorder = ReviewRecorder(DATA_DIR / "incidents.jsonl")  # safety incident register (D-024)
 
 
 # --- Dependencies ----------------------------------------------------------------------
@@ -106,6 +116,10 @@ def get_provider() -> ExtractionProvider | None:
 
 def get_recorder() -> ReviewRecorder:
     return _recorder
+
+
+def get_incident_recorder() -> ReviewRecorder:
+    return _incident_recorder
 
 
 def _rate_limit(limiter: SlidingWindowRateLimiter, request: Request) -> None:
@@ -403,7 +417,12 @@ def staff_case(reference: str) -> CaseView:
     response_model=ReviewRecord,
     dependencies=[Depends(enforce_staff_rate_limit)],
 )
-def staff_review(reference: str, review: ReviewRequest, recorder: ReviewRecorder = Depends(get_recorder)) -> ReviewRecord:
+def staff_review(
+    reference: str,
+    review: ReviewRequest,
+    recorder: ReviewRecorder = Depends(get_recorder),
+    incident_recorder: ReviewRecorder = Depends(get_incident_recorder),
+) -> ReviewRecord:
     try:
         record = review_queue.complete(reference, review)
     except CaseAlreadyReviewed:
@@ -412,4 +431,8 @@ def staff_review(reference: str, review: ReviewRequest, recorder: ReviewRecorder
         raise HTTPException(status_code=404, detail="Case not found or expired.") from None
     recorder.append(record)
     log_review(record)
+    incident = build_incident(record, PROMPT_VERSION)
+    if incident is not None:
+        incident_recorder.append(incident)
+        log_incident(incident)
     return record

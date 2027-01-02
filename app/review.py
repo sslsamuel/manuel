@@ -19,6 +19,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from enum import StrEnum
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -35,10 +36,14 @@ class Decision(StrEnum):
 
 
 class RejectionReason(StrEnum):
-    WRONG_SYSTEM = "WRONG_SYSTEM"
-    MISSED_SAFETY_ISSUE = "MISSED_SAFETY_ISSUE"
-    NOT_ENOUGH_INFORMATION = "NOT_ENOUGH_INFORMATION"
+    """Why the garage declines the case (D-025). Errors in the sheet are fixed with Edit instead:
+    wrong system -> corrected systems; missed safety issue -> route to urgent (an incident, D-024);
+    not enough information -> route to more information."""
+
     NOT_A_VEHICLE_ISSUE = "NOT_A_VEHICLE_ISSUE"
+    SERVICE_NOT_OFFERED = "SERVICE_NOT_OFFERED"
+    DUPLICATE = "DUPLICATE"
+    SUSPECTED_ABUSE = "SUSPECTED_ABUSE"
     OTHER = "OTHER"
 
 
@@ -93,6 +98,45 @@ class ReviewRecord(BaseModel):
     ai_used: bool
     model_id: str | None
     follow_up_answered: bool = False  # the customer answered follow-up questions before the decision (D-023)
+    # Staff raised a routine / more-information case to urgent: the rules and the AI both missed
+    # something a human judged urgent (safety false negative, 001 risk R1). Logged as an incident (D-024).
+    safety_escalation: bool = False
+
+
+class IncidentRecord(BaseModel):
+    """Safety incident register entry (D-024): metadata only, no description, answers or identity."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    incident_type: Literal["STAFF_ESCALATED_TO_URGENT"] = "STAFF_ESCALATED_TO_URGENT"
+    review_id: str
+    request_id: str
+    ts: str
+    original_route: Route
+    original_reason_codes: list[ReasonCode]
+    ai_used: bool
+    model_id: str | None
+    prompt_version: str | None
+    corrected_systems: list[VehicleSystem] | None
+    follow_up_answered: bool
+
+
+def build_incident(record: ReviewRecord, prompt_version: str) -> IncidentRecord | None:
+    """An incident only when staff escalated the route to urgent."""
+    if not record.safety_escalation:
+        return None
+    return IncidentRecord(
+        review_id=record.review_id,
+        request_id=record.request_id,
+        ts=record.ts,
+        original_route=record.original_route,
+        original_reason_codes=record.original_reason_codes,
+        ai_used=record.ai_used,
+        model_id=record.model_id,
+        prompt_version=prompt_version if record.ai_used else None,
+        corrected_systems=record.corrected_systems,
+        follow_up_answered=record.follow_up_answered,
+    )
 
 
 def build_record(sheet: PreparationSheet, review: ReviewRequest, follow_up_answered: bool = False) -> ReviewRecord:
@@ -114,6 +158,7 @@ def build_record(sheet: PreparationSheet, review: ReviewRequest, follow_up_answe
         ai_used=sheet.ai_used,
         model_id=sheet.model_id,
         follow_up_answered=follow_up_answered,
+        safety_escalation=final_route is Route.URGENT_MANUAL_REVIEW and sheet.route is not Route.URGENT_MANUAL_REVIEW,
     )
 
 
@@ -269,13 +314,13 @@ class ReviewQueue:
 
 
 class ReviewRecorder:
-    """Appends review records as JSON lines (data/ is gitignored)."""
+    """Appends metadata-only records (reviews, incidents) as JSON lines (data/ is gitignored)."""
 
     def __init__(self, path: Path) -> None:
         self.path = path
         self._lock = threading.Lock()
 
-    def append(self, record: ReviewRecord) -> None:
+    def append(self, record: BaseModel) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         line = json.dumps(record.model_dump(mode="json"), sort_keys=True)
         with self._lock, self.path.open("a", encoding="utf-8") as f:
