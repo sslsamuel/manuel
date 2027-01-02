@@ -60,26 +60,49 @@ Remove-Item -Recurse -Force .pytest-tmp-check
 pytest empties the `--basetemp` folder at the start of each run, so only use a
 new, unused folder name.
 
-### 4. Add a Gemini API key (optional, free)
+### 4. Create your settings file: staff password (required) and Gemini key (optional)
 
-Without a key the app still runs: urgent red-flag cases work as normal (they
-never use AI) and all other cases are safely passed to staff as
-`MORE_INFORMATION_NEEDED` with reason `PROVIDER_NOT_CONFIGURED`.
+Copy the example settings file:
 
-To enable the AI step:
+```bash
+cp .env.example .env        # Windows: copy .env.example .env
+```
 
-1. Create a free API key in Google AI Studio: https://aistudio.google.com/apikey
-2. Copy the example settings file and put your key in it:
+**Staff password (required for the staff page).** The staff page is protected
+by a password that only lives in your `.env`. Generate a random one:
 
-   ```bash
-   cp .env.example .env        # Windows: copy .env.example .env
-   ```
+```bash
+uv run python -c "import secrets; print(secrets.token_urlsafe(24))"
+```
 
-   Open `.env` in a text editor and set `GEMINI_API_KEY=` to your key.
-   Optionally set `GEMINI_MODEL` to use a different Gemini model.
+Open `.env` in a text editor and set (or add) the line
+`MANUEL_STAFF_PASSWORD=` followed by the generated value. It must be at least
+16 characters and not a placeholder such as `change-me…`; otherwise the staff
+page answers "Staff access is not configured" (the customer page still works).
+When you open the staff page, the browser asks you to sign in: username
+`staff`, password as in `.env`. Each installation has its own password.
 
-`.env` is listed in `.gitignore`, so the key is never committed. Never paste
-the key into code, issues or screenshots.
+On macOS/Linux, make `.env` readable only by you:
+
+```bash
+chmod 600 .env
+```
+
+(On Windows, files inside your user folder are by default readable only by your
+account and administrators.) The password protects the staff page from other
+people and devices that can reach the app; it does not protect against someone
+who can already use your computer account, because they can read `.env`.
+
+**Gemini API key (optional, free).** Without a key the app still runs: urgent
+red-flag cases work as normal (they never use AI) and all other cases are safely
+passed to staff as `MORE_INFORMATION_NEEDED` with reason `PROVIDER_NOT_CONFIGURED`.
+To enable the AI step, create a free key in Google AI Studio
+(https://aistudio.google.com/apikey) and set `GEMINI_API_KEY=` in `.env`.
+Optionally set `GEMINI_MODEL` to use a different Gemini model.
+
+`.env` is listed in `.gitignore`, so the password and key are never committed.
+Never paste them into code, issues or screenshots. Restart the app after
+changing `.env`.
 
 ### 5. Start the app
 
@@ -98,7 +121,8 @@ is busy.
 1. **Customer page**: open http://127.0.0.1:8000 and describe a problem, e.g.
    *Make* `Kia`, *Model* `Ceed`, *Description* `The air conditioning only blows warm air.`
    Press **Send**. The customer only sees a reference number and a safety notice.
-2. **Staff page**: open http://127.0.0.1:8000/staff. The case appears in the
+2. **Staff page**: open http://127.0.0.1:8000/staff and sign in (username
+   `staff`, password from `.env`). The case appears in the
    queue (urgent first). Open it to see the provisional route, resource,
    standard slot, missing-information questions, the customer's original
    description and the redacted text that was sent to the AI.
@@ -119,6 +143,8 @@ Use made-up (synthetic) details only. Pending cases are kept in memory and are
 |---|---|---|
 | `uv: command not found` | Terminal opened before uv was installed | Close and reopen the terminal |
 | `address already in use` | Something else is using port 8000 | `uv run python -m app --port 8001` |
+| Staff page says "Staff access is not configured" | `MANUEL_STAFF_PASSWORD` is missing, shorter than 16 characters or a placeholder | Set it in `.env` as in step 4, then restart the app |
+| The browser keeps asking for a sign-in | Wrong username or password | Username is `staff`; copy the password from `.env` exactly. After 10 wrong attempts in 5 minutes the app refuses sign-ins for a while: wait 5 minutes or restart the app |
 | Every AI case shows `PROVIDER_NOT_CONFIGURED` | No key found | Check `.env` is in the `manuel` folder, contains `GEMINI_API_KEY=...`, and that you started the app from that folder; restart the app |
 | Every AI case shows `PROVIDER_ERROR` | The app cannot reach Gemini (no internet, invalid key, or a network/VPN that blocks AI services). The staff page banner says which (e.g. "did not answer in time", "could not be reached", "rejected the app's key") | Run `uv run python scripts/check_provider.py` (one call) to see the failure type; check the key in AI Studio; try another network or turn off the VPN; restart the app after changing network |
 | A request takes about 40 seconds, then `PROVIDER_ERROR` | Gemini did not answer within the 20-second limit (twice) | As above; the limit is deliberate so requests never hang |
@@ -133,7 +159,7 @@ The generated interactive API docs (`/docs`, `/redoc`) are turned off: the app's
 |---|---|
 | `POST /intake` | Customer submission; returns 201 with a reference (plus up to 3 optional follow-up questions if the description was unclear) |
 | `POST /intake/{reference}/follow-up` | Customer's answers to the follow-up questions (one round) |
-| `GET /staff/queue` | Pending cases (no description text) |
+| `GET /staff`, `GET /staff/queue` | Staff page; pending cases (no description text). All `/staff` routes need HTTP Basic sign-in (`staff` + the password from `.env`) |
 | `GET /staff/cases/{reference}` | Preparation sheet, original description, text sent to the AI |
 | `POST /staff/cases/{reference}/review` | Approve / edit / reject; returns the stored decision record |
 | `GET /options` | Allowed resources, slots, systems and rejection reasons |

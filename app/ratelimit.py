@@ -48,6 +48,18 @@ class SlidingWindowRateLimiter:
                 self._prune(now)
             return None
 
+    def peek(self, client_key: str) -> float | None:
+        """Like check(), but without recording: used to refuse clients who are already over the limit."""
+        now = self._clock()
+        with self._lock:
+            hits = self._hits.get(client_key)
+            if not hits:
+                return None
+            self._expire(hits, now)
+            if len(hits) >= self.limit:
+                return max(0.0, hits[0] + self.window_seconds - now)
+            return None
+
     def reset(self) -> None:
         with self._lock:
             self._hits.clear()

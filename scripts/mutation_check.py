@@ -175,6 +175,24 @@ MUTATIONS: list[tuple[str, str, str, str]] = [
         "safety_escalation=False,",
     ),
     (
+        "Staff routes require the staff password (D-026)",
+        "app/main.py",
+        "    if not ok:\n        staff_auth_failure_limiter.check(client_key)",
+        "    if False:\n        staff_auth_failure_limiter.check(client_key)",
+    ),
+    (
+        "Repeated failed sign-ins lock the client out (D-026)",
+        "app/main.py",
+        "wait = staff_auth_failure_limiter.peek(client_key)",
+        "wait = None",
+    ),
+    (
+        "Staff routes fail closed without a usable password (D-026)",
+        "app/main.py",
+        "return password if staff_password_problem(password) is None else None",
+        "return password or \"\"",
+    ),
+    (
         "Generated API docs pages disabled (#37)",
         "app/main.py",
         "    docs_url=None,\n    redoc_url=None,\n    openapi_url=None,\n",

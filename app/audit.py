@@ -85,6 +85,8 @@ REVIEW_FIELDS: frozenset[str] = frozenset(
         "safety_escalation",
     }
 )
+# Failed staff sign-in (D-026): never the username, password or client address.
+AUTH_FIELDS: frozenset[str] = frozenset({"event", "ts", "path", "reason"})
 # Safety incident register (D-024): staff escalated a case to urgent. Metadata only.
 INCIDENT_FIELDS: frozenset[str] = frozenset(
     {
@@ -257,3 +259,9 @@ def log_incident(incident: IncidentRecord) -> dict[str, Any]:
         },
         INCIDENT_FIELDS,
     )
+
+
+def log_auth_failed(path: str, reason: str) -> dict[str, Any]:
+    """Log a refused staff request: reason is MISSING, WRONG, LOCKED_OUT or NOT_CONFIGURED (D-026)."""
+    return _emit({"event": "auth_failed", "ts": _now(), "path": path, "reason": reason}, AUTH_FIELDS)
+
