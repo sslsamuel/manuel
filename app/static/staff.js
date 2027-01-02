@@ -189,8 +189,12 @@ function decisionForm(reference, sheet) {
     const id = `decision-${value}`;
     return el("label", { for: id }, [el("input", { type: "radio", name: "decision", id, value }), text]);
   };
+  const escalationHint = el("p", { class: "hint", id: "escalation-hint", hidden: true,
+    text: "Raising this case to urgent records a safety incident (the automated checks did not flag it). "
+      + "Tick the system(s) involved below so the incident shows what was missed." });
   const editBox = el("div", { class: "decision-extra", id: "edit-fields", hidden: true }, [
     ...select("final_route", "New route", OPTIONS.routes.map((r) => r.value), routeLabel),
+    escalationHint,
     ...select("final_resource", "New resource", OPTIONS.resources),
     ...select("final_slot_minutes", "New assessment slot", OPTIONS.slot_minutes, (m) => `${m} minutes`),
     el("fieldset", {}, [el("legend", { text: "Corrected vehicle systems (optional)" }),
@@ -200,21 +204,25 @@ function decisionForm(reference, sheet) {
       }))]),
   ]);
   const rejectBox = el("div", { class: "decision-extra", id: "reject-fields", hidden: true }, [
-    el("label", { for: "rejection_reason", text: "Reason" }),
+    el("p", { class: "hint", text: "Use Reject only when the garage will not take the case. "
+      + "If the sheet is wrong (system, route, missed safety issue), use Edit instead." }),
+    el("label", { for: "rejection_reason", text: "Why the garage declines it" }),
     el("select", { id: "rejection_reason", name: "rejection_reason" }, [el("option", { value: "", text: "Choose a reason" }),
       ...OPTIONS.rejection_reasons.map((r) => el("option", { value: r, text: humanise(r) }))]),
   ]);
   const message = el("div", { id: "decision-message", "aria-live": "polite" });
   const form = el("form", { id: "decision-form", novalidate: true }, [
     el("fieldset", { class: "radio" }, [el("legend", { text: "Staff decision" }),
-      radio("APPROVED", "Approve as suggested"), radio("EDITED", "Edit"), editBox, radio("REJECTED", "Reject"), rejectBox]),
+      radio("APPROVED", "Approve as suggested"), radio("EDITED", "Edit"), editBox, radio("REJECTED", "Reject (garage declines the case)"), rejectBox]),
     el("button", { type: "submit", text: "Record decision" }),
     message,
   ]);
   form.addEventListener("change", () => {
-    const choice = new FormData(form).get("decision");
+    const data = new FormData(form);
+    const choice = data.get("decision");
     editBox.hidden = choice !== "EDITED";
     rejectBox.hidden = choice !== "REJECTED";
+    escalationHint.hidden = !(sheet.route !== "URGENT_MANUAL_REVIEW" && data.get("final_route") === "URGENT_MANUAL_REVIEW");
   });
   form.addEventListener("submit", (event) => submitDecision(event, reference));
   return el("section", { class: "panel", "aria-label": "Staff decision" }, [form]);
@@ -251,6 +259,9 @@ async function submitDecision(event, reference) {
     message.replaceChildren(el("div", { class: "success" }, [
       el("strong", { text: `Decision recorded: ${humanise(record.decision)}.` }),
       el("p", { text: `Final route: ${routeLabel(record.final_route)}. The case has been removed from the queue and its description deleted.` }),
+      record.safety_escalation
+        ? el("p", { text: "Recorded as a safety incident: the automated checks did not flag this case as urgent." })
+        : null,
     ]));
     currentRef = null;
     loadQueue();
@@ -258,7 +269,7 @@ async function submitDecision(event, reference) {
   }
   button.disabled = false;
   const text = res.status === 422 ? (decision === "EDITED" ? "An edit must change at least one field."
-      : "A rejection needs a reason.")
+      : "Choose why the garage declines the case.")
     : res.status === 409 ? "A decision has already been recorded for this case."
     : res.status === 404 ? "This case was not found or has expired."
     : res.status === 429 ? "Too many requests. Please wait a moment." : "Something went wrong.";

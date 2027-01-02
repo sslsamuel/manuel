@@ -6,7 +6,15 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app, get_provider, get_recorder, intake_rate_limiter, review_queue, staff_rate_limiter
+from app.main import (
+    app,
+    get_incident_recorder,
+    get_provider,
+    get_recorder,
+    intake_rate_limiter,
+    review_queue,
+    staff_rate_limiter,
+)
 from app.review import ReviewRecorder
 from app.schemas import IntakeRequest
 from tests.fakes import MockProvider
@@ -27,10 +35,18 @@ def recorder(tmp_path) -> ReviewRecorder:  # type: ignore[no-untyped-def]
 
 
 @pytest.fixture
-def client(mock_provider: MockProvider, recorder: ReviewRecorder) -> Iterator[TestClient]:
-    """API client with a mock provider (no network, no key) and a temporary review file."""
+def incident_recorder(tmp_path) -> ReviewRecorder:  # type: ignore[no-untyped-def]
+    return ReviewRecorder(tmp_path / "incidents.jsonl")
+
+
+@pytest.fixture
+def client(
+    mock_provider: MockProvider, recorder: ReviewRecorder, incident_recorder: ReviewRecorder
+) -> Iterator[TestClient]:
+    """API client with a mock provider (no network, no key) and temporary review/incident files."""
     app.dependency_overrides[get_provider] = lambda: mock_provider
     app.dependency_overrides[get_recorder] = lambda: recorder
+    app.dependency_overrides[get_incident_recorder] = lambda: incident_recorder
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()

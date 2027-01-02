@@ -103,7 +103,9 @@ is busy.
    standard slot, missing-information questions, the customer's original
    description and the redacted text that was sent to the AI.
 3. **Decide**: approve, edit (route, resource, slot or vehicle systems) or
-   reject with a reason. Only decision metadata is saved, to `data/reviews.jsonl`.
+   reject (the garage declines the case) with a reason. Only decision metadata
+   is saved, to `data/reviews.jsonl`. Raising a non-urgent case to urgent is
+   also recorded as a safety incident in `data/incidents.jsonl` (no text).
 
 Try an urgent case too, e.g. `The brakes have stopped working`: it goes straight
 to `URGENT_MANUAL_REVIEW` without calling the AI.

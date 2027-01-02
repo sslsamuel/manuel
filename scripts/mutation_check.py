@@ -169,6 +169,12 @@ MUTATIONS: list[tuple[str, str, str, str]] = [
         "text_sent_to_ai = outcome.text_sent_to_ai",
     ),
     (
+        "Staff escalation to urgent is recorded as a safety incident (D-024)",
+        "app/review.py",
+        "safety_escalation=final_route is Route.URGENT_MANUAL_REVIEW and sheet.route is not Route.URGENT_MANUAL_REVIEW,",
+        "safety_escalation=False,",
+    ),
+    (
         "Generated API docs pages disabled (#37)",
         "app/main.py",
         "    docs_url=None,\n    redoc_url=None,\n    openapi_url=None,\n",

@@ -20,6 +20,7 @@ evaluation. Priority uses MoSCoW. "Verified by" is filled in as tests are writte
 | FR-11 | Preserve the Assessment 001 keyword prototype as a runnable V0 baseline. | M | `tests/test_v0_baseline.py` |
 | FR-12 | Provide a reproducible evaluation over a synthetic case set comparing V0 and V1 on shared applicable cases. | M | |
 | FR-13 | When a description is unclear, offer the customer up to 3 optional follow-up questions (one round); the answers pass the same safety rules, redaction, output validation and gates before the sheet is updated. Questions asking for personal details are never shown. | S | `tests/test_follow_up.py`; real run `docs/evidence/real-model-follow-up-2026-12-29.json`; D-023 |
+| FR-14 | Record a safety incident (metadata only) when staff raise a routine or more-information case to urgent; Reject means the garage declines the case, with fixed decline reasons. | S | `tests/test_incidents.py`; D-024, D-025 |
 
 ## Non-functional requirements
 

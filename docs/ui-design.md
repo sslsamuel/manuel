@@ -116,8 +116,8 @@ The customer never sees the route, reason codes, resource or AI output.
 | Decision | Inputs (fixed choices only) |
 |---|---|
 | Approve | — |
-| Edit | Any of: route (3), resource (garage list), slot (30/60/90/120 min), corrected systems (supported systems). Downgrading an urgent case is allowed and recorded |
-| Reject | Reason: `WRONG_SYSTEM`, `MISSED_SAFETY_ISSUE`, `NOT_ENOUGH_INFORMATION`, `NOT_A_VEHICLE_ISSUE`, `OTHER` |
+| Edit | Any of: route (3), resource (garage list), slot (30/60/90/120 min), corrected systems (supported systems). Downgrading an urgent case is allowed and recorded. **Raising a routine or more-information case to urgent records a safety incident** (D-024); the page asks staff to tick the systems involved |
+| Reject (garage declines the case) | Reason: `NOT_A_VEHICLE_ISSUE`, `SERVICE_NOT_OFFERED`, `DUPLICATE`, `SUSPECTED_ABUSE`, `OTHER` (D-025). Errors in the sheet are corrected with Edit, not Reject |
 
 One decision per case: a second decision on the same case is refused (`409`) — covers
 double-clicks and two staff members acting on the same case.
@@ -140,12 +140,13 @@ double-clicks and two staff members acting on the same case.
 |---|---|---|
 | Pending case: sheet + original description + AI-sent text + follow-up questions and answers | **Server memory only** | Deleted on decision, after 24 h, or when the queue limit (200) is exceeded (oldest first); lost on restart |
 | Review record (no text, see below) | `data/reviews.jsonl` (gitignored) | Kept for analysis |
+| Safety incident record (no text, D-024) | `data/incidents.jsonl` (gitignored) | Kept for analysis |
 | Audit log (metadata only) | stdout | Per hosting setup |
 
 Review record fields: `review_id`, `request_id`, `ts`, `decision`, `original_route`,
 `final_route`, `route_changed`, `resource_changed`, `slot_changed`,
 `corrected_systems`, `systems_corrected`, `rejection_reason`, `original_reason_codes`,
-`ai_used`, `model_id`, `follow_up_answered`. Not stored: description, extracted text, staff identity, notes,
+`ai_used`, `model_id`, `follow_up_answered`, `safety_escalation`. Not stored: description, extracted text, staff identity, notes,
 client address. This is the data a **shadow-mode pilot** would need: override rate,
 direction and reasons, plus corrected systems as labelled examples.
 
