@@ -40,7 +40,8 @@ that a vehicle is safe.
 
 ## Out of scope / deferred
 
-Live DVSA MOT History integration (see D-003), predictive ML, authentication,
+Live DVSA MOT History integration (see D-003), predictive ML, user accounts and
+per-user authentication (the PoC has one shared staff password only, D-026),
 payments, real bookings/scheduling, complex frontend, production infrastructure,
 real customer or employer data.
 

@@ -7,6 +7,7 @@ Run locally:  uv run python -m app
 from __future__ import annotations
 
 import os
+import secrets
 import time
 import uuid
 from collections.abc import Awaitable, Callable
@@ -16,6 +17,7 @@ from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -23,6 +25,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.audit import (
     configure_logging,
+    log_auth_failed,
     log_follow_up,
     log_incident,
     log_intake,
@@ -30,7 +33,7 @@ from app.audit import (
     log_rejection,
     log_review,
 )
-from app.config import Settings, load_dotenv
+from app.config import Settings, load_dotenv, staff_password_problem
 from app.explanations import AI_UNAVAILABLE_REASONS, PROVIDER_ERROR_TEXT, REASON_TEXT, ROUTE_TEXT
 from app.llm.base import ExtractionProvider
 from app.llm.prompt import PROMPT_VERSION
@@ -86,6 +89,11 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 intake_rate_limiter = SlidingWindowRateLimiter(limit=INTAKE_REQUESTS_PER_MINUTE, window_seconds=60.0)
 staff_rate_limiter = SlidingWindowRateLimiter(limit=STAFF_WRITES_PER_MINUTE, window_seconds=60.0)
+# Staff access (D-026): HTTP Basic with one shared password from the environment.
+STAFF_USERNAME = "staff"
+STAFF_AUTH_FAILURES_ALLOWED = 10  # per client per 5 minutes; then even the right password is refused
+staff_auth_failure_limiter = SlidingWindowRateLimiter(limit=STAFF_AUTH_FAILURES_ALLOWED, window_seconds=300.0)
+_staff_basic_auth = HTTPBasic(auto_error=False, realm="Manuel AI staff")
 review_queue = ReviewQueue()
 _recorder = ReviewRecorder(DATA_DIR / "reviews.jsonl")
 _incident_recorder = ReviewRecorder(DATA_DIR / "incidents.jsonl")  # safety incident register (D-024)
@@ -112,6 +120,42 @@ def get_provider() -> ExtractionProvider | None:
     """Build the provider once per process from the environment (and .env if present)."""
     load_dotenv()
     return build_provider(Settings.from_env())
+
+
+@lru_cache(maxsize=1)
+def get_staff_password() -> str | None:
+    """The staff password from the environment (and .env), or None if missing or too weak (fail closed)."""
+    load_dotenv()
+    password = Settings.from_env().staff_password
+    return password if staff_password_problem(password) is None else None
+
+
+def _refuse(request: Request, status: int, reason: str, detail: str, headers: dict[str, str] | None = None) -> None:
+    log_auth_failed(path=_loggable_path(request.url.path), reason=reason)
+    raise HTTPException(status_code=status, detail=detail, headers=headers)
+
+
+def require_staff(
+    request: Request,
+    credentials: HTTPBasicCredentials | None = Depends(_staff_basic_auth),
+    password: str | None = Depends(get_staff_password),
+) -> None:
+    """HTTP Basic check for every staff route (D-026). The password is compared in constant time."""
+    if password is None:
+        _refuse(request, 503, "NOT_CONFIGURED", "Staff access is not configured. See the README (staff password).")
+    client_key = request.client.host if request.client else "unknown"
+    wait = staff_auth_failure_limiter.peek(client_key)
+    if wait is not None:
+        _refuse(request, 429, "LOCKED_OUT", "Too many failed sign-in attempts. Please try again later.",
+                {"Retry-After": retry_after_header(wait)})
+    ok = credentials is not None and (
+        secrets.compare_digest(credentials.username.encode(), STAFF_USERNAME.encode())
+        & secrets.compare_digest(credentials.password.encode(), password.encode())  # type: ignore[union-attr]
+    )
+    if not ok:
+        staff_auth_failure_limiter.check(client_key)
+        _refuse(request, 401, "MISSING" if credentials is None else "WRONG", "Staff sign-in required.",
+                {"WWW-Authenticate": 'Basic realm="Manuel AI staff"'})
 
 
 def get_recorder() -> ReviewRecorder:
@@ -261,7 +305,7 @@ def customer_page() -> FileResponse:
     return FileResponse(STATIC_DIR / "customer.html")
 
 
-@app.get("/staff", include_in_schema=False)
+@app.get("/staff", include_in_schema=False, dependencies=[Depends(require_staff)])
 def staff_page() -> FileResponse:
     return FileResponse(STATIC_DIR / "staff.html")
 
@@ -374,7 +418,7 @@ def intake_follow_up(
 # --- Staff review ----------------------------------------------------------------------------
 
 
-@app.get("/staff/queue", response_model=list[QueueItem])
+@app.get("/staff/queue", response_model=list[QueueItem], dependencies=[Depends(require_staff)])
 def staff_queue() -> list[QueueItem]:
     return [
         QueueItem(
@@ -390,7 +434,7 @@ def staff_queue() -> list[QueueItem]:
     ]
 
 
-@app.get("/staff/cases/{reference}", response_model=CaseView)
+@app.get("/staff/cases/{reference}", response_model=CaseView, dependencies=[Depends(require_staff)])
 def staff_case(reference: str) -> CaseView:
     try:
         case = review_queue.get(reference)
@@ -415,7 +459,7 @@ def staff_case(reference: str) -> CaseView:
     "/staff/cases/{reference}/review",
     status_code=201,
     response_model=ReviewRecord,
-    dependencies=[Depends(enforce_staff_rate_limit)],
+    dependencies=[Depends(require_staff), Depends(enforce_staff_rate_limit)],
 )
 def staff_review(
     reference: str,
