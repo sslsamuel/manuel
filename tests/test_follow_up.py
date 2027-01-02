@@ -159,8 +159,10 @@ def test_red_flag_in_answers_goes_urgent_without_calling_the_model(
     assert len(staged_provider.calls) == 1  # no second model call
     view = staged_client.get(f"/staff/cases/{ref}").json()
     assert view["sheet"]["route"] == Route.URGENT_MANUAL_REVIEW.value
-    assert view["sheet"]["ai_used"] is False
-    assert view["text_sent_to_ai"] is None
+    assert view["sheet"]["ai_used"] is False  # the AI did not decide this route
+    # ...but the description was sent in the first step, and staff must be told so (D-023 fix)
+    assert view["text_sent_to_ai"] == VAGUE
+    assert "brakes" not in view["text_sent_to_ai"]  # the answers were not sent
 
 
 def test_questions_alone_do_not_trigger_safety_rules() -> None:

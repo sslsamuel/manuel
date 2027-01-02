@@ -24,6 +24,14 @@ _v3, 2026-12-29 (customer follow-up questions, D-023). v2: 2026-12-28. v1 (2026-
 | 6 | Edit = route/resource | Edit = route, resource, **slot**, **corrected vehicle systems** | Corrected systems are labelled examples for future improvement (001 "validated feedback loop") (D-020) |
 | 7 | — | Customer is told AI assists staff, but never sees the route or AI output | Transparency without exposing unreviewed results (D-018) |
 
+## Changes after v3 (2027-01-02, D-022)
+
+| # | Before | Now | Reason |
+|---|---|---|---|
+| 1 | AI failures shown only as a reason code | **Banner** on the case: "AI unavailable: *reason*. This case was not analysed; read the description and handle it manually." Queue marker **"AI unavailable"** | Staff must see at once that nothing AI-generated is available, and why |
+| 2 | Send button gave no feedback during a slow AI call | **"Sending… this can take up to a minute"** | The page looked frozen during timeouts (up to ~41 s) |
+| 3 | Follow-up answer matching a safety rule showed "AI not used" and "Not sent to the AI" | **"Why this route"** adds "Found in the customer's follow-up answer"; **"AI involvement"** says the AI did not make this decision but the description was sent earlier to write the questions; **"What the AI received"** keeps the first step's text and says the answers were not sent | The old text was untrue for the case as a whole (student's manual test) |
+
 ## Starting point: Assessment 001 slide 5
 
 The 001 slide showed an *illustrative* three-panel flow: customer intake → structured

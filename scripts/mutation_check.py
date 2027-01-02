@@ -87,8 +87,8 @@ MUTATIONS: list[tuple[str, str, str, str]] = [
     (
         "Provider errors never carry SDK messages/secrets (NFR-03)",
         "app/llm/gemini.py",
-        'raise ProviderError(f"provider call failed ({type(exc).__name__})") from None',
-        "raise ProviderError(str(exc))",
+        'raise ProviderError(f"provider call failed ({type(exc).__name__})", classify_error(exc)) from None',
+        "raise ProviderError(str(exc), classify_error(exc))",
     ),
     (
         "Unicode normalisation before safety screen (D-017)",
@@ -161,6 +161,12 @@ MUTATIONS: list[tuple[str, str, str, str]] = [
         "app/review.py",
         "if not case.follow_up_questions or case.follow_up_used:",
         "if not case.follow_up_questions:",
+    ),
+    (
+        "Staff see what the first step sent to the AI when answers go urgent (D-023, D-022)",
+        "app/main.py",
+        "text_sent_to_ai = outcome.text_sent_to_ai if outcome.text_sent_to_ai is not None else case.text_sent_to_ai",
+        "text_sent_to_ai = outcome.text_sent_to_ai",
     ),
     (
         "Generated API docs pages disabled (#37)",

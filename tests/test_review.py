@@ -148,7 +148,7 @@ def test_queue_endpoint_lists_cases_without_text(client: TestClient) -> None:
     ref = submit(client, PII_DESCRIPTION)
     resp = client.get("/staff/queue")
     assert [item["reference"] for item in resp.json()] == [ref]
-    assert set(resp.json()[0]) == {"reference", "received_at", "route", "make", "model", "follow_up_answered"}
+    assert set(resp.json()[0]) == {"reference", "received_at", "route", "make", "model", "follow_up_answered", "ai_unavailable"}
     for secret in SECRETS:
         assert secret not in resp.text
 

@@ -10,10 +10,10 @@ from __future__ import annotations
 from typing import Any
 
 from google import genai
-from google.genai import types
+from google.genai import errors, types
 
-from app.llm.base import PromptPayload, ProviderError
-from app.schemas import VehicleSystem
+from app.llm.base import PromptPayload, ProviderError, ProviderResponse
+from app.schemas import ProviderErrorType, VehicleSystem
 
 _SHORT_TEXT = {"type": "string", "maxLength": 160}
 
@@ -85,8 +85,54 @@ class GeminiProvider:
                 ),
             )
         except Exception as exc:  # noqa: BLE001 - deliberately broad: any failure -> safe abstention
-            raise ProviderError(f"provider call failed ({type(exc).__name__})") from None
-        text = response.text
+            raise ProviderError(f"provider call failed ({type(exc).__name__})", classify_error(exc)) from None
+        try:
+            text = response.text
+        except Exception:  # noqa: BLE001 - e.g. a blocked response: treat like no text
+            text = None
         if not text:
-            raise ProviderError("provider returned no text")
-        return text
+            raise ProviderError("provider returned no text", ProviderErrorType.EMPTY_OR_BLOCKED)
+        return ProviderResponse(text=text, **_token_counts(response))
+
+
+# Transport errors are recognised by class name, because the SDK may use either httpx or
+# httpx2 and wraps some errors; walking the cause chain finds the underlying one.
+_TIMEOUT_NAMES = frozenset({"TimeoutException", "TimeoutError"})
+_CONNECTION_NAMES = frozenset({"ConnectError", "NetworkError", "TransportError", "SSLError", "ConnectionError"})
+
+
+def classify_error(exc: BaseException) -> ProviderErrorType:
+    """Map an SDK/transport exception to a fixed error type. Inspects types and status codes only."""
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, errors.APIError):
+            code = current.code or 0
+            if code == 429:
+                return ProviderErrorType.RATE_LIMITED
+            if code in (401, 403) or current.status == "UNAUTHENTICATED" or "API_KEY_INVALID" in str(current.details):
+                return ProviderErrorType.AUTH
+            if code >= 500:
+                return ProviderErrorType.SERVER_ERROR
+            if code >= 400:
+                return ProviderErrorType.CLIENT_ERROR
+        names = {cls.__name__ for cls in type(current).__mro__}
+        if names & _TIMEOUT_NAMES:
+            return ProviderErrorType.TIMEOUT
+        if names & _CONNECTION_NAMES:
+            return ProviderErrorType.CONNECTION
+        current = current.__cause__ or current.__context__
+    return ProviderErrorType.OTHER
+
+
+def _token_counts(response: Any) -> dict[str, int | None]:
+    """Input and output tokens from the response metadata (output includes any thinking tokens)."""
+    usage = getattr(response, "usage_metadata", None)
+    if usage is None:
+        return {"input_tokens": None, "output_tokens": None}
+    output_parts = [usage.candidates_token_count, usage.thoughts_token_count]
+    return {
+        "input_tokens": usage.prompt_token_count,
+        "output_tokens": sum(p for p in output_parts if p) if any(p is not None for p in output_parts) else None,
+    }

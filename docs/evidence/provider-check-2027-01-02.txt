@@ -1,0 +1,3 @@
+# uv run python scripts/check_provider.py  (2027-01-02, one model call, synthetic input)
+Model: gemini-3.5-flash-lite | prompt: extraction-v3 | timeout 20s x 2 attempts
+OK in 5.3s | response valid | tokens in=601 out=175

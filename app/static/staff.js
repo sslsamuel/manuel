@@ -47,7 +47,8 @@ async function loadQueue() {
       const time = new Date(item.received_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
       const button = el("button", { type: "button", "aria-current": item.reference === currentRef ? "true" : "false" }, [
         routeBadge(item.route), " ", `${item.make} ${item.model}`,
-        el("span", { class: "meta", text: `Received ${time}${item.follow_up_answered ? " · Answered follow-up" : ""}` }),
+        el("span", { class: "meta", text: `Received ${time}${item.follow_up_answered ? " · Answered follow-up" : ""}`
+          + (item.ai_unavailable ? " · AI unavailable" : "") }),
       ]);
       button.addEventListener("click", () => openCase(item.reference));
       return el("li", {}, [button]);
@@ -82,6 +83,26 @@ async function openCase(reference) {
   if (v.mileage !== null) vehicleFacts.push(["Mileage", `${v.mileage.toLocaleString("en-GB")} miles`]);
   vehicleFacts.push(["Warning lights", v.warning_lights.length ? v.warning_lights.map(humanise).join(", ") : "None selected"]);
 
+  const codes = sheet.reason_codes;
+  const safetyRule = codes.some((c) => c.startsWith("SAFETY_"));
+  // Urgent because a safety rule matched the customer's follow-up answer (D-023). The
+  // description was sent to the AI earlier (to write the questions); the answers were not.
+  const urgentFromFollowUp = Boolean(view.follow_up) && safetyRule && !sheet.ai_used;
+  const aiUnavailable = codes.includes("PROVIDER_ERROR") || codes.includes("PROVIDER_NOT_CONFIGURED");
+
+  const banner = [];
+  if (aiUnavailable) {
+    const why = codes.includes("PROVIDER_NOT_CONFIGURED") ? "the AI service is not set up on this installation"
+      : OPTIONS.provider_error_text[sheet.provider_error_type] || "the AI call failed";
+    banner.push(el("div", { class: "error", role: "note" }, [
+      el("strong", { text: `AI unavailable: ${why}.` }),
+      el("p", { text: "This case was not analysed. Read the customer's description and handle it manually." }),
+    ]));
+  }
+
+  const reasons = codes.map((c) => OPTIONS.reason_text[c] || c);
+  if (urgentFromFollowUp) reasons.push("Found in the customer's follow-up answer, not the original description");
+
   const aiSection = [];
   if (sheet.extraction) {
     const x = sheet.extraction;
@@ -97,11 +118,13 @@ async function openCase(reference) {
       ]),
     );
   } else {
-    const why = sheet.ai_used ? "The AI response could not be used, so nothing AI-generated is shown."
-      : sheet.reason_codes.some((c) => c.startsWith("SAFETY_"))
-        ? "AI not used: a safety rule matched, so this went straight to manual review."
-        : "AI not used for this case.";
-    aiSection.push(el("h3", { text: "What the customer reported" }), el("p", { class: "notice", text: why }));
+    const why = urgentFromFollowUp
+      ? "AI not used for this decision: a safety rule matched the customer's follow-up answer. "
+        + "The original description was sent to the AI earlier, only to write the follow-up questions."
+      : sheet.ai_used ? "The AI response could not be used, so nothing AI-generated is shown."
+        : safetyRule ? "AI not used: a safety rule matched, so this went straight to manual review."
+          : "AI not used for this case.";
+    aiSection.push(el("h3", { text: "AI involvement" }), el("p", { class: "notice", text: why }));
   }
 
   const sentToAi = el("details", {}, [
@@ -109,6 +132,7 @@ async function openCase(reference) {
     view.text_sent_to_ai === null
       ? el("p", { text: "Not sent to the AI." })
       : el("blockquote", { text: view.text_sent_to_ai }),
+    urgentFromFollowUp ? el("p", { class: "hint", text: "The follow-up answers were not sent to the AI." }) : null,
     sheet.redactions_applied.length
       ? el("p", { class: "hint", text: `Removed before sending: ${sheet.redactions_applied.map(humanise).join(", ")}.` })
       : null,
@@ -126,8 +150,9 @@ async function openCase(reference) {
 
   container.replaceChildren(
     routeBadge(sheet.route, "route-banner"),
+    ...banner,
     el("h3", { text: "Why this route" }),
-    list(sheet.reason_codes.map((c) => OPTIONS.reason_text[c] || c)),
+    list(reasons),
     el("h3", { text: "Vehicle" }),
     facts(vehicleFacts),
     el("h3", { text: "Customer's description" }),

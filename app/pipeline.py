@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from app.extraction import ExtractionInvalid, ExtractionPolicyViolation, parse_extraction
 from app.llm.base import ExtractionProvider, ProviderError
@@ -28,6 +28,7 @@ from app.schemas import (
     MAX_CUSTOMER_QUESTIONS,
     IntakeRequest,
     PreparationSheet,
+    ProviderErrorType,
     ReasonCode,
     Route,
     VehicleSummary,
@@ -63,6 +64,9 @@ class _Outcome:
     reasons: list[ReasonCode]
     extraction: ExtractionResult | None = None
     ai_used: bool = False
+    provider_error_type: ProviderErrorType | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
 
 
 @dataclass(frozen=True)
@@ -72,6 +76,8 @@ class IntakeOutcome:
     sheet: PreparationSheet
     text_sent_to_ai: str | None  # redacted text actually sent, or None if the model was not called
     follow_up_questions: list[str] = field(default_factory=list)  # shown to the customer (D-023)
+    input_tokens: int | None = None  # token counts for monitoring and cost (G4, D-022); logged, not shown
+    output_tokens: int | None = None
 
 
 def run_intake(request: IntakeRequest, provider: ExtractionProvider | None) -> IntakeOutcome:
@@ -90,6 +96,8 @@ def run_intake(request: IntakeRequest, provider: ExtractionProvider | None) -> I
         sheet=sheet,
         text_sent_to_ai=redaction.text if outcome.ai_used else None,
         follow_up_questions=customer_follow_up_questions(sheet),
+        input_tokens=outcome.input_tokens,
+        output_tokens=outcome.output_tokens,
     )
 
 
@@ -135,7 +143,12 @@ def run_follow_up(
 
     sheet = _build_sheet(request_id, request, outcome, redacted_types, provider)
     sent = f"{description_redaction.text}\n\nFollow-up answers:\n{follow_up_redaction.text}"
-    return IntakeOutcome(sheet=sheet, text_sent_to_ai=sent if outcome.ai_used else None)
+    return IntakeOutcome(
+        sheet=sheet,
+        text_sent_to_ai=sent if outcome.ai_used else None,
+        input_tokens=outcome.input_tokens,
+        output_tokens=outcome.output_tokens,
+    )
 
 
 def process_intake(request: IntakeRequest, provider: ExtractionProvider | None) -> PreparationSheet:
@@ -152,16 +165,21 @@ def _extract_and_route(
     if provider is None:
         return _Outcome(Route.MORE_INFORMATION_NEEDED, [ReasonCode.PROVIDER_NOT_CONFIGURED])
     try:
-        raw = provider.extract(build_prompt(request, redacted_text, redacted_follow_up))
-    except ProviderError:
-        return _Outcome(Route.MORE_INFORMATION_NEEDED, [ReasonCode.PROVIDER_ERROR], ai_used=True)
+        response = provider.extract(build_prompt(request, redacted_text, redacted_follow_up))
+    except ProviderError as exc:
+        return _Outcome(
+            Route.MORE_INFORMATION_NEEDED, [ReasonCode.PROVIDER_ERROR], ai_used=True, provider_error_type=exc.error_type
+        )
+    tokens = {"input_tokens": response.input_tokens, "output_tokens": response.output_tokens}
     try:
-        extraction = parse_extraction(raw)
+        extraction = parse_extraction(response.text)
     except ExtractionInvalid:
-        return _Outcome(Route.MORE_INFORMATION_NEEDED, [ReasonCode.MODEL_OUTPUT_INVALID], ai_used=True)
+        return _Outcome(Route.MORE_INFORMATION_NEEDED, [ReasonCode.MODEL_OUTPUT_INVALID], ai_used=True, **tokens)
     except ExtractionPolicyViolation:
-        return _Outcome(Route.MORE_INFORMATION_NEEDED, [ReasonCode.MODEL_OUTPUT_POLICY_VIOLATION], ai_used=True)
-    return _apply_gates(extraction)
+        return _Outcome(
+            Route.MORE_INFORMATION_NEEDED, [ReasonCode.MODEL_OUTPUT_POLICY_VIOLATION], ai_used=True, **tokens
+        )
+    return replace(_apply_gates(extraction), **tokens)
 
 
 def _apply_gates(extraction: ExtractionResult) -> _Outcome:
@@ -225,4 +243,5 @@ def _build_sheet(
         redactions_applied=redactions,
         ai_used=outcome.ai_used,
         model_id=provider.model_id if (provider is not None and outcome.ai_used) else None,
+        provider_error_type=outcome.provider_error_type,
     )

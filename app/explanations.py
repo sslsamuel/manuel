@@ -6,7 +6,7 @@ means; the staff page fetches these through GET /options.
 
 from __future__ import annotations
 
-from app.schemas import ReasonCode, Route
+from app.schemas import ProviderErrorType, ReasonCode, Route
 
 ROUTE_TEXT: dict[Route, str] = {
     Route.URGENT_MANUAL_REVIEW: "Urgent manual review",
@@ -33,3 +33,19 @@ REASON_TEXT: dict[ReasonCode, str] = {
     ReasonCode.NO_SUPPORTED_SYSTEM: "No supported vehicle system identified",
     ReasonCode.SUPPORTED_SYSTEM_IDENTIFIED: "Supported vehicle system identified",
 }
+
+# Cases where nothing AI-generated is available and staff must handle the case by hand.
+AI_UNAVAILABLE_REASONS: frozenset[ReasonCode] = frozenset({ReasonCode.PROVIDER_ERROR, ReasonCode.PROVIDER_NOT_CONFIGURED})
+
+# Why the AI call failed, in plain English for the staff banner (D-022).
+PROVIDER_ERROR_TEXT: dict[ProviderErrorType, str] = {
+    ProviderErrorType.TIMEOUT: "the AI service did not answer in time",
+    ProviderErrorType.CONNECTION: "the AI service could not be reached",
+    ProviderErrorType.RATE_LIMITED: "the AI service's usage limit was reached",
+    ProviderErrorType.AUTH: "the AI service rejected the app's key",
+    ProviderErrorType.SERVER_ERROR: "the AI service had an internal error",
+    ProviderErrorType.CLIENT_ERROR: "the AI service refused the request",
+    ProviderErrorType.EMPTY_OR_BLOCKED: "the AI service returned no usable answer",
+    ProviderErrorType.OTHER: "the AI call failed for an unrecognised reason",
+}
+
