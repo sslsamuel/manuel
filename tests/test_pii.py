@@ -65,6 +65,49 @@ def test_known_limitation_lowercase_older_format_plate_missed() -> None:
 def test_known_limitation_uncued_name_missed() -> None:
     """Documented: names without a cue phrase are not detected."""
     assert "Jane" in redact("Jane says the clutch slips").text
+    assert "Jane Smith" in redact("Jane Smith here, the clutch slips").text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The battery warning light keeps flickering. I'm Jane Smith, call me on the number.",  # eval case PII-01 (D-028)
+        "I’m Jane Smith and the clutch slips",  # curly apostrophe, as typed on phones
+        "Im Jane Smith, the clutch slips",
+        "I am Jane Smith. The clutch slips",
+        "my name's Jane Smith",
+        "It's Jane Smith here",
+        "Please speak to Jane Smith about it",
+        "You can call me Jane Smith",
+        "The clutch slips. Thanks, Jane Smith",
+        "The clutch slips.\nRegards,\nJane Smith",
+    ],
+)
+def test_names_after_common_lead_ins_are_redacted(text: str) -> None:
+    result = redact(text)
+    assert "Jane" not in result.text and "Smith" not in result.text
+    assert "[REDACTED_NAME]" in result.text and "NAME" in result.redacted_types
+
+
+def test_name_cue_keeps_the_lead_in_text() -> None:
+    assert redact("Thanks, Jane").text == "Thanks, [REDACTED_NAME]"
+
+
+def test_name_with_apostrophe_or_hyphen_fully_redacted() -> None:
+    for name in ("Sean O'Brien", "Anna Smith-Jones"):
+        assert redact(f"I'm {name}, the clutch slips").text == "I'm [REDACTED_NAME], the clutch slips"
+
+
+def test_accepted_over_redaction_after_a_cue() -> None:
+    """Documented (D-028): a capitalised word after a cue is treated as a name. Privacy-safe; the safety
+    rules still see the original text, and make/model are sent separately as vehicle context."""
+    assert redact("I am Worried about the clutch").text == "I am [REDACTED_NAME] about the clutch"
+    assert "Ford" not in redact("this is Ford Focus with a noisy clutch").text
+
+
+@pytest.mark.parametrize("text", ["I am worried about the clutch", "it's making a noise", "thanks, the clutch slips"])
+def test_lowercase_words_after_a_cue_are_kept(text: str) -> None:
+    assert redact(text).text == text
 
 
 @pytest.mark.parametrize(

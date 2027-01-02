@@ -29,7 +29,7 @@ This file is the original seed backlog and is kept for traceability.
 - [ ] T-35 (#35) Customer follow-up questions (one round) + primary system shown to staff — FR-13, D-023
 
 ## Sprint 4 — Evaluation (1–3 Jan)
-- [ ] T-18 (#18) Synthetic evaluation set (25 cases) with expected routes — FR-12
+- [ ] T-18 (#18) Synthetic evaluation set (48 cases incl. 13 by the student) with expected routes — FR-12
 - [ ] T-19 (#19) Evaluation script: V0 vs V1 (mock + one real run), metrics table — FR-12
 
 ## Sprint 5 — Evidence and freeze (4–6 Jan)

@@ -20,6 +20,8 @@ data/
 logs/
 *.log
 *.jsonl
+# Exception: the author-written synthetic evaluation cases (no real data)
+!eval/cases.jsonl
 !docs/evidence/**/*.jsonl
 !v0_baseline/*.jsonl
 
